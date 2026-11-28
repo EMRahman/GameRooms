@@ -299,8 +299,14 @@ function endTurn(state) {
   state.cur = (state.cur + 1) % count;
   state.phase = 'turn';
   if (!canAct(state, state.cur)) {
+    // With no cards or tickets left and no route anyone can pay for, passing would
+    // go round the table for ever, so score the game as it stands.
+    if (!state.players.some((_, index) => canAct(state, index))) {
+      log(state, null, 'Nobody has a legal move left, so the game is scored now.');
+      return gameOver(state);
+    }
     log(state, state.players[state.cur].seat, 'has no legal move and passes.');
-    if (state.turns < 2000) endTurn(state);
+    endTurn(state);
   }
 }
 
