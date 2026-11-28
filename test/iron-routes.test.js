@@ -189,6 +189,28 @@ test('Iron Routes always reaches a final score on every map', () => {
   }
 });
 
+test('Iron Routes scores the game when nobody at the table has a legal move', () => {
+  const state = makeIronRoutes([0, 1]);
+  finishSetup(state);
+  state.stations = null;
+  for (const player of state.players) {
+    for (const color of Object.keys(player.hand)) player.hand[color] = 0;
+    player.trains = 20;
+  }
+  // A seat that is not playing holds every route, so nobody can claim one.
+  for (const route of ROUTES) state.owner[route.id] = 9;
+  state.deck = ['red'];
+  state.discard = [];
+  state.market = [];
+  state.tdeck = [];
+  // Seat 0 draws the last card. Every route is taken and nothing is left to draw.
+  assert.ok(applyIronRoutes(state, 0, { action: 'draw', source: 'deck' }));
+  assert.equal(state.final, null);
+  assert.equal(state.phase, 'over');
+  assert.ok(state.turns < 10, `passed ${state.turns} times before scoring`);
+  assert.equal(ironRoutesView(state, 0).turn, null);
+});
+
 test('Iron Routes rooms choose a map, North America by default', () => {
   assert.deepEqual(roomOptions('iron_routes', {}), { map: 'na' });
   assert.deepEqual(roomOptions('iron_routes', { map: 'eu' }), { map: 'eu' });
