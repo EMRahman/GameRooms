@@ -60,7 +60,7 @@ export function demoFrames(theme) {
   act(AMINA, 'whisper', { text: 'Go with my pick' });
   choose(FARID, ELENA);
   frame('They settle on Elena',
-    'A quick message, and Farid switches. The tick shows that Farid has locked it in. Nobody else is sent the messages or the picks.',
+    'Quick messages only send words, so Farid also has to tap Elena’s name to switch. The tick shows that Farid has locked it in. Nobody else is sent the messages or the picks.',
     { open: [AMINA], focus: [[AMINA, '.nf-list']] });
 
   choose(HUGO, AMINA);
@@ -78,7 +78,7 @@ export function demoFrames(theme) {
     { focus: SHOWN.map(seat => [seat, '.nf-report']) });
 
   frame(`The ${lower('seer')} learns something`,
-    `Hugo checks their role and sees the result: Amina is ${words.killerTag}. Now Hugo has to persuade the others without becoming the next target.`,
+    `By day every phone has the same “Check my role and notes” button, so tapping it gives nothing away. Hugo looks and sees the result: Amina is ${words.killerTag}. Now Hugo has to persuade the others without becoming the next target.`,
     { open: [HUGO], focus: [[HUGO, '.nf-secret']] });
 
   act(DEV, 'next');
@@ -105,7 +105,7 @@ export function demoFrames(theme) {
   choose(DEV, FARID);
   pick(CHLOE, HUGO);
   frame('Night 2: Chloe protects Hugo',
-    `Farid goes after Hugo, and Chloe guesses right. Amina is out, but can keep watching with every role visible.`,
+    `Farid goes after Hugo, and Chloe guesses right. Chloe’s own name is marked “protected last night”, so they couldn’t choose it again. Amina is out, but can keep watching with every role visible.`,
     { open: [AMINA, CHLOE], focus: [[CHLOE, '.nf-list'], [AMINA, '.nf-list']] });
 
   act(CHLOE, 'lock');
