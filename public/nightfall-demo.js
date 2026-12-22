@@ -56,6 +56,7 @@ function setTheme(id) {
     'Playing apart? Use the room chat by day. It closes at night, and anyone who is out can read but not write.',
     'If you leave you are out, and the game carries on without you. Anyone who arrives late can watch, and is dealt into the next game.',
     'Want a narrator? Tap “Read the story aloud” on one phone.',
+    'All in one room? Choose “Eyes closed” when you set up, and the host’s phone calls each role in turn at night, as at a table.',
   ].map(text => el('li', '', text)));
   show(step);
 }

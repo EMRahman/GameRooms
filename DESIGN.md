@@ -449,6 +449,18 @@ until the game is over, when `hunches` names whoever was right most often. Any p
 read the announcements aloud (`nightfallNarration`, through the browser's own speech), so
 nobody has to sit out as narrator. It speaks only what every phone shows.
 
+A room can instead be made with `eyes: 'closed'`, for one room only. The night then runs
+in turns named by `turn`: killers, seer, then doctor (not on the first night). Only that
+role can pick and lock, the pack's view is sent only during its own turn, and `next` skips
+one turn. A role that is out is skipped, which tells nobody anything because its role was
+announced when it went. `picks` and `locked` carry across the turns, so the night is
+settled once, as in the open game. Citizens do nothing, so there are no hunches. On the
+quiet night the pack taps no name, only Done. The calls are
+`nightfallNarration`, read by the host's phone unless it is turned off (any phone can turn
+it on), with a pause between closing one role's eyes and waking the next; vibration was ruled out because iPhone browsers do not support it and a
+buzz gives away whose phone it is. Moves carry `turn` too, so a late tap cannot skip the
+next role. If someone the pack chose leaves afterwards, the pack is woken again.
+
 A phase can change under a finger, so for half a second the board ignores a tap on the
 host's button, and a tap on the cover if the change has just covered open secrets. Without
 that, "Move on without waiting" became "Open the vote", and "Hide my secrets" opened them.

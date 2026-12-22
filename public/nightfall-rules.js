@@ -2,10 +2,13 @@
 // each phone only ever receives nightfallView() for its own seat.
 //
 // Phases: reveal -> night -> day -> vote -> verdict -> night ... until one side has won.
+// With eyes closed, for a group in one room, the night is taken in turns and `turn` names the role acting.
 // Role names here are neutral. The board gives them their Werewolf or Mafia names.
 
 export const THEME_IDS = ['werewolf', 'mafia'];
 export const DEFAULT_THEME = 'werewolf';
+export const EYES = ['open', 'closed'];
+const NIGHT_TURNS = ['killer', 'seer', 'doctor'];
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 16;
 export const NOBODY = -1;
@@ -26,7 +29,7 @@ function shuffle(items) {
   return items;
 }
 
-export function makeNightfall(seats, { theme = DEFAULT_THEME } = {}, names = []) {
+export function makeNightfall(seats, { theme = DEFAULT_THEME, eyes } = {}, names = []) {
   const roles = shuffle(seats.map((_, index) => {
     const killers = killerCount(seats.length);
     return index < killers ? 'killer' : index === killers ? 'seer' : index === killers + 1 ? 'doctor' : 'citizen';
@@ -36,6 +39,7 @@ export function makeNightfall(seats, { theme = DEFAULT_THEME } = {}, names = [])
     players: seats.map((seat, index) => ({ seat, name: names[index] ?? `Player ${seat + 1}`, role: roles[index], alive: true, out: null })),
     picks: {}, locked: [], settled: [], whispers: [],
     guarded: null, checks: [], hunches: [], report: null, over: null,
+    ...(eyes === 'closed' ? { eyesClosed: true } : {}),
   };
 }
 
@@ -58,11 +62,27 @@ function enter(state, phase) {
   state.locked = [];
   state.settled = [];
   state.whispers = [];
+  delete state.turn;
+  // `after` is the last turn taken, so the morning can tell that role to close its eyes.
+  if (phase !== 'day') delete state.after;
   if (phase === 'night') {
     state.day++;
     state.report = null;
+    if (state.eyesClosed) state.turn = turnAfter(state);
   }
 }
+
+// The next role to wake, if any. A role that is out was named when it went, so skipping it gives nothing away.
+// The doctor has nothing to do on the first night.
+function turnAfter(state, turn) {
+  return NIGHT_TURNS.slice(NIGHT_TURNS.indexOf(turn) + 1).find(role => !(role === 'doctor' && isQuietNight(state)) &&
+    living(state).some(player => player.role === role && !state.locked.includes(player.seat)));
+}
+
+// Whose choice the game is waiting on: everyone living, or only the role whose turn it is.
+const due = state => living(state).filter(player => !state.turn || player.role === state.turn);
+// On a quiet night with eyes closed the pack only looks at each other, so there is nobody to tap.
+const onlyMeeting = (state, player) => state.turn === 'killer' && player.role === 'killer' && isQuietNight(state);
 
 function eliminate(state, seat, how) {
   const player = find(state, seat);
@@ -87,6 +107,7 @@ export function mayPick(state, player, target) {
   if (!other?.alive) return false;
   if (state.phase === 'vote') return other !== player;
   if (state.phase !== 'night') return false;
+  if ((state.turn && player.role !== state.turn) || onlyMeeting(state, player)) return false;
   if (player.role === 'killer') return other.role !== 'killer';
   if (player.role === 'doctor') return target !== state.guarded;
   return other !== player;
@@ -142,22 +163,27 @@ function resolveVote(state) {
 }
 
 function advance(state) {
-  if (state.phase === 'night') resolveNight(state);
-  else if (state.phase === 'vote') resolveVote(state);
+  if (state.phase === 'night') {
+    // Picks and locks are kept from turn to turn, and the night is settled once after the last one.
+    const turn = state.turn && turnAfter(state, state.turn);
+    if (state.turn) state.after = state.turn;
+    if (turn) state.turn = turn;
+    else resolveNight(state);
+  } else if (state.phase === 'vote') resolveVote(state);
   else enter(state, state.phase === 'day' ? 'vote' : 'night');
 }
 
-// Moves on by itself once every living player has locked in, and the pack has settled on one name.
+// Moves on by itself once everyone due has locked in, and the pack has settled on one name.
 function advanceIfReady(state) {
   if (!['reveal', 'night', 'vote'].includes(state.phase)) return;
-  if (!living(state).every(({ seat }) => state.locked.includes(seat))) return;
-  if (state.phase === 'night' && !isQuietNight(state) && !packAgrees(state)) return;
+  if (!due(state).every(({ seat }) => state.locked.includes(seat))) return;
+  if (state.phase === 'night' && (!state.turn || state.turn === 'killer') && !isQuietNight(state) && !packAgrees(state)) return;
   advance(state);
 }
 
-// Moves name the phase and day they were made in, so a tap that crosses with a phase change is refused.
+// Moves name the phase, day and night turn they were made in, so a tap that crosses with a change is refused.
 export function applyNightfall(state, seat, move, { host = false } = {}) {
-  if (!move || state.over || move.phase !== state.phase || move.day !== state.day) return false;
+  if (!move || state.over || move.phase !== state.phase || move.day !== state.day || move.turn !== state.turn) return false;
   if (move.action === 'next') {
     if (!host) return false;
     advance(state);
@@ -181,7 +207,8 @@ export function applyNightfall(state, seat, move, { host = false } = {}) {
   }
   if (move.action === 'lock') {
     if (!['reveal', 'night', 'vote'].includes(state.phase) || state.locked.includes(seat)) return false;
-    if (state.phase !== 'reveal' && state.picks[seat] === undefined) return false;
+    if (state.turn && player.role !== state.turn) return false;
+    if (state.phase !== 'reveal' && state.picks[seat] === undefined && !onlyMeeting(state, player)) return false;
     state.settled = [...new Set([...settled(state), seat])];
     state.locked.push(seat);
     advanceIfReady(state);
@@ -200,7 +227,13 @@ export function departNightfall(state, seat) {
   for (const voter of undone) delete state.picks[voter];
   state.settled = settled(state).filter(item => !undone.includes(item));
   state.locked = state.locked.filter(item => !undone.includes(item));
-  if (!checkWin(state)) advanceIfReady(state);
+  if (checkWin(state)) return;
+  // The pack had already closed its eyes on someone who has now left, so it is woken to choose again.
+  if (state.turn && state.turn !== 'killer' && killers(state).some(player => undone.includes(player.seat))) {
+    state.after = state.turn;
+    state.turn = 'killer';
+  }
+  advanceIfReady(state);
 }
 
 // The room chat reaches everyone, so it rests at night, and eliminated players only read it.
@@ -223,7 +256,9 @@ export function nightfallView(state, seat) {
   const night = state.phase === 'night' && !state.over;
   const view = {
     theme: state.theme, phase: state.phase, day: state.day, report: state.report, over: state.over, roles,
-    waiting: living(state).some(player => !settled(state).includes(player.seat)),
+    waiting: due(state).some(player => !settled(state).includes(player.seat)),
+    // Whose turn it is was called out loud, so every phone may know it.
+    ...(state.eyesClosed ? { eyesClosed: true, turn: state.turn, after: state.after } : {}),
     players: state.players.map(player => ({
       seat: player.seat, name: player.name, alive: player.alive, out: player.out,
       ...(night ? {} : { ready: settled(state).includes(player.seat) }),
@@ -240,7 +275,7 @@ export function nightfallView(state, seat) {
   if (me?.role === 'seer') view.me.checks = state.checks;
   // Only whom they chose last night, which they know already. Never whether it saved anyone.
   if (me?.role === 'doctor' && me.alive && state.phase === 'night') view.me.guarded = state.guarded;
-  if (inPack && me.alive && state.phase === 'night') {
+  if (inPack && me.alive && state.phase === 'night' && (!state.turn || state.turn === 'killer')) {
     const pack = killers(state);
     const quiet = isQuietNight(state);
     view.pack = pack.map(player => ({ seat: player.seat, pick: quiet ? null : state.picks[player.seat] ?? null, locked: state.locked.includes(player.seat) }));

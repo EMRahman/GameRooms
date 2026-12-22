@@ -30,6 +30,7 @@ const runtime = registerHooks({
 });
 const { default: worker, Budget } = await import('../worker/index.js');
 const { GameRoom } = await import('../worker/room.js');
+const { roomOptions } = await import('../worker/protocol.js');
 runtime.deregister();
 
 function storage() {
@@ -468,6 +469,9 @@ test('Nightfall needs four players, keeps roles private and carries on when some
   const ids = Array.from({ length: 6 }, () => crypto.randomUUID());
   await room.initialize(ids[0], 'nightfall', { theme: 'mafia' });
   assert.equal(room.info().maxSeats, 16);
+  assert.deepEqual(roomOptions('nightfall', { theme: 'mafia' }), { theme: 'mafia', eyes: 'open' });
+  assert.deepEqual(roomOptions('nightfall', { eyes: 'closed' }), { theme: 'werewolf', eyes: 'closed' });
+  assert.equal(roomOptions('nightfall', { eyes: 'shut' }), null);
   const send = (ws, t, fields) => room.webSocketMessage(ws, JSON.stringify({ t, v: 1, ...fields }));
   const players = ids.map(() => socket(sockets));
   for (const seat of [0, 1, 2]) await send(players[seat], 'hello', { clientId: ids[seat], name: `Name ${seat}` });
