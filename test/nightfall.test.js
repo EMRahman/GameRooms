@@ -71,6 +71,63 @@ test('the pack sees each other’s votes and must agree before the night ends', 
   assert.equal(state.report.out, 4);
 });
 
+test('a killer changing their pick during a split changes nothing on any other phone', () => {
+  const state = game(K, K, S, D, C, C, C, C);
+  next(state);
+  choose(state, 0, 4);
+  choose(state, 1, 5);
+  choose(state, 2, 0);
+  choose(state, 3, 3);
+  for (const seat of [4, 5, 6, 7]) choose(state, seat, 0);
+  const outsiders = () => [2, 3, 4, 5, 6, 7].map(seat => structuredClone(nightfallView(state, seat)));
+  const before = outsiders();
+  assert.ok(before.every(view => view.players.every(player => player.ready)));
+
+  assert.ok(act(state, 0, 'pick', { target: 6 }));
+  assert.deepEqual(outsiders(), before, 're-picking');
+  // The waiting line sits outside the cover, so the pack's own phones must not differ in it either.
+  for (const seat of [0, 1]) assert.ok(nightfallView(state, seat).players.every(player => player.ready));
+  assert.equal(nightfallView(state, 0).me.locked, false);
+  assert.deepEqual(nightfallView(state, 1).pack[0], { seat: 0, pick: 6, locked: false });
+  assert.equal(nightfallView(state, 1).split, false);
+
+  assert.ok(act(state, 0, 'lock'));
+  assert.equal(state.phase, 'night', 'still split');
+  assert.deepEqual(outsiders(), before, 're-locking');
+  assert.equal(nightfallView(state, 1).split, true);
+
+  act(state, 0, 'pick', { target: 5 });
+  assert.equal(state.phase, 'night', 'agreeing is not enough until it is locked in');
+  assert.deepEqual(outsiders(), before);
+  act(state, 0, 'lock');
+  assert.equal(state.phase, 'day');
+  assert.equal(state.report.out, 5);
+  assert.ok(nightfallView(state, 2).players.every(player => !player.ready), 'reset for the next phase');
+});
+
+test('a player leaving during a split makes everyone who chose them pick again', () => {
+  const state = game(K, K, S, D, C, C, C, C);
+  next(state);
+  choose(state, 0, 4);
+  choose(state, 1, 5);
+  choose(state, 2, 4);
+  choose(state, 3, 3);
+  for (const seat of [4, 5, 6, 7]) choose(state, seat, 0);
+  act(state, 0, 'pick', { target: 6 });
+  act(state, 6, 'pick', { target: 4 });
+  departNightfall(state, 4);
+  assert.equal(state.phase, 'night');
+  const waiting = () => nightfallView(state, 7).players.filter(player => player.alive && !player.ready).map(player => player.seat);
+  assert.deepEqual(waiting(), [2, 6], 'locked in or not, whoever chose the player who left must choose again');
+  assert.equal(nightfallView(state, 2).me.pick, null);
+  choose(state, 2, 0);
+  choose(state, 6, 0);
+  assert.deepEqual(waiting(), []);
+  assert.equal(state.phase, 'night');
+  choose(state, 0, 5);
+  assert.equal(state.phase, 'day');
+});
+
 test('day votes show live, can change until locked in, and count as they stand', () => {
   const state = game(K, S, D, C, C, C);
   next(state);

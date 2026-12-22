@@ -325,7 +325,7 @@ export function drawNightfall(container, first, submitMove) {
     const timed = ['reveal', 'night', 'vote'].includes(phase);
     const hostName = nameOf(hostSeat);
     setText(waiting, over ? '' : timed
-      ? (slow.length ? `Waiting for ${slow.length > 5 ? `${slow.length} players` : listNames(slow)}` : 'Everyone has locked in. The night isn’t over yet.')
+      ? (slow.length ? `Waiting for ${slow.length > 5 ? `${slow.length} players` : listNames(slow)}` : 'Everyone has chosen. Check that your choice is still locked in.')
       : phase === 'day' ? `Talk it over in person.${host ? '' : ` ${hostName} opens the vote when the group is ready.`}`
       : host ? '' : `${hostName} starts the next night.`);
     next.hidden = !host || Boolean(over);
