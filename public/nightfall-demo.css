@@ -1,0 +1,44 @@
+.demo-intro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin: 1.5rem 0 1rem; }
+.demo-intro > div:first-child { flex: 1 1 24rem; }
+.demo-intro h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.05; }
+.demo-intro p { max-width: 60ch; }
+.demo-guide { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1.5rem; align-items: center; padding: 1rem 1.2rem; border: 1px solid var(--accent); border-radius: 0 0 18px 18px; background: #0d1024; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); }
+/* Room for the longest step, so the buttons stay put. */
+.demo-words { min-height: 6.6rem; }
+.demo-words h2 { margin: 0; font-size: 1.35rem; color: var(--accent); }
+.demo-words p { margin: .35rem 0 0; max-width: 75ch; }
+.demo-nav { display: flex; align-items: center; gap: .8rem; }
+.demo-nav button { min-width: 6rem; }
+.demo-nav span { color: var(--muted); white-space: nowrap; }
+.demo-bar { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.demo-bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.demo-phones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; align-items: start; margin: 1.4rem 0 2.5rem; }
+.demo-phone h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.demo-phone h3 small { display: block; color: var(--muted); font-size: .9rem; font-weight: 600; }
+.demo-phone.is-out h3 { opacity: .7; }
+.demo-screen { overflow: hidden; border: 6px solid #04050d; border-radius: 26px; background: rgba(5, 6, 16, .75); }
+.demo-screen .nightfall-board { zoom: .8; }
+.demo-screen .nightfall-board .nf-scene { height: 112px; }
+.demo-screen .nf-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.demo-screen .nf-focus { outline: 3px solid var(--accent); outline-offset: 5px; border-radius: 12px; }
+.demo-facts { max-width: 70rem; }
+.demo-facts h2 { margin: 1.6rem 0 .8rem; }
+.demo-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+.demo-roles article { padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: 16px; background: #0d1024; }
+.demo-roles h3 { margin: 0; }
+.demo-roles p { margin: .4rem 0 0; }
+.demo-facts li { margin: .45rem 0; max-width: 75ch; }
+.demo-facts .button { display: inline-block; margin-top: 1rem; }
+@media (max-width: 1000px) {
+  /* One phone at a time, with the next one peeking in. */
+  .demo-phones { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .8rem; }
+  .demo-phone { flex: 0 0 min(300px, 80vw); scroll-snap-align: center; }
+}
+@media (max-width: 640px) {
+  .demo-guide { grid-template-columns: minmax(0, 1fr); padding: .8rem 1rem; }
+  .demo-nav { justify-content: space-between; }
+  .demo-words { min-height: 9.2rem; }
+  .demo-words h2 { font-size: 1.15rem; }
+  .demo-words p { font-size: .95rem; }
+}
+@media (prefers-reduced-motion: reduce) { .demo-bar i { transition: none; } }

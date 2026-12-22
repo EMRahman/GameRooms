@@ -130,6 +130,7 @@ const games = {
     // Playing in person: names matter, screens stay awake, and the invite steps aside during play.
     party: true,
     setting: { key: 'theme', label: 'Story', choices: THEME_IDS.map(id => [THEMES[id].title, id]), fallback: DEFAULT_THEME },
+    guide: ({ theme }) => `./nightfall-demo.html#${theme}`,
     titleFor: options => THEMES[options.theme].title,
     result: view => view.over ? view.over.team : undefined,
     outcome: nightfallOutcome,
@@ -181,6 +182,7 @@ function renderSetup() {
   }
   $('no-options').hidden = Boolean(meta.sizes || setting);
   requireName(meta.party);
+  showGuide($('setup-guide'), meta, chosen);
 }
 
 // ---------- Iron Routes map choices and full-size peek ----------
@@ -229,6 +231,12 @@ $('map-peek').onclick = event => {
   if (event.target === $('map-peek')) $('map-peek').close();
 };
 
+// Opens in a new tab, so nobody drops out of a room to read it.
+function showGuide(link, meta, options) {
+  link.hidden = !meta.guide;
+  if (meta.guide) link.href = meta.guide(options);
+}
+
 // Players point fingers by name in a party game, so "Player 7" will not do.
 function requireName(required = false) {
   $('name').required = required;
@@ -269,6 +277,17 @@ $('setup-dialog').onclick = event => {
 selectGame(Object.hasOwn(games, pageGame) ? pageGame : 'dots_and_boxes');
 $('name').value = localStorage.getItem('gamerooms-name') ?? '';
 $('name').addEventListener('change', () => localStorage.setItem('gamerooms-name', $('name').value.trim()));
+// The demonstration page links back to #nightfall, which opens that game's setup.
+const linkedCard = [...document.querySelectorAll('.game-card')].find(card => `#${card.dataset.game}` === location.hash);
+if (linkedCard && !inviteCode) openSetup(linkedCard);
+
+// Touch screens have no hover, so these two cards play when they scroll into view.
+if (matchMedia('(hover: none)').matches) {
+  const watcher = new IntersectionObserver(entries => {
+    for (const entry of entries) entry.target.classList.toggle('playing', entry.isIntersecting);
+  }, { threshold: .7 });
+  for (const card of document.querySelectorAll('[data-game="conquest"], [data-game="nightfall"]')) watcher.observe(card);
+}
 const id = () => localStorage.getItem('gamerooms-id') ?? createId();
 
 function dotsWinner([first, second]) {
@@ -673,6 +692,7 @@ function enterRoom(code) {
           game = msg.game;
           $('room-title').textContent = games[game].titleFor?.(msg.options) ?? games[game].title;
           if (msg.options.theme) document.body.dataset.theme = msg.options.theme;
+          showGuide($('guide'), games[game], msg.options);
           keepAwake();
           $('rules').textContent = games[game].rules;
           document.title = `${games[game].title} · Team Side Quests`;

@@ -234,3 +234,34 @@
 @media (pointer: coarse) {
 .quick-game, .game-card { -webkit-tap-highlight-color: rgba(92, 243, 255, .18); }
 }
+
+/* Conquest: the dice roll, an army marches down the arrow, and the territory changes hands. */
+/* Nightfall: a wolf and a mafioso rise in front of the moon as the windows go dark. */
+.cq-art-die, .cq-art-fort, .nf-art-glow { transform-box: fill-box; transform-origin: center; }
+.cq-art-new, .cq-art-march, .nf-art-glow { opacity: 0; }
+.nf-art-wolf { transform: translateY(44px); }
+.nf-art-boss { transform: translateY(32px); }
+@keyframes cq-art-dash { to { stroke-dashoffset: -14; } }
+@keyframes cq-art-march { 0% { opacity: 0; } 15%, 85% { opacity: 1; } 100% { opacity: 0; transform: translate(12px, 32px); } }
+@keyframes cq-art-land { to { fill: #8a6a2e; } }
+@keyframes cq-art-flag { to { fill: #ffcc77; } }
+@keyframes cq-art-fort { 40% { transform: scale(1.7); } }
+@keyframes nf-art-star { to { opacity: .15; } }
+@keyframes nf-art-glow { from { opacity: 0; transform: scale(1); } to { opacity: .22; transform: scale(1.22); } }
+@keyframes nf-art-rise { to { transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+.game-card:is(:hover, :focus-visible, .playing) .cq-art-die { animation: ll-roll .55s cubic-bezier(.3, 1.2, .5, 1) both; }
+.game-card:is(:hover, :focus-visible, .playing) .cq-art-arrow { animation: cq-art-dash .7s linear infinite; }
+.game-card:is(:hover, :focus-visible, .playing) .cq-art-march { animation: cq-art-march .75s ease-in .55s both; }
+.game-card:is(:hover, :focus-visible, .playing) .cq-art-fort { animation: cq-art-fort .5s ease-out 1.25s; }
+.game-card:is(:hover, :focus-visible, .playing) .cq-art-land { animation: cq-art-land .35s ease 1.25s forwards; }
+.game-card:is(:hover, :focus-visible, .playing) .cq-art-flag { animation: cq-art-flag .2s ease 1.25s forwards; }
+.game-card:is(:hover, :focus-visible, .playing) .cq-art-old { animation: cq-art-hide .01s linear 1.25s forwards; }
+.game-card:is(:hover, :focus-visible, .playing) .cq-art-new { animation: card-in .01s linear 1.25s forwards; }
+.game-card:is(:hover, :focus-visible, .playing) .nf-art-star { animation: nf-art-star .9s ease-in-out var(--d) infinite alternate; }
+.game-card:is(:hover, :focus-visible, .playing) .nf-art-glow { animation: nf-art-glow 1.6s ease-in-out infinite alternate; }
+.game-card:is(:hover, :focus-visible, .playing) .nf-art-wolf { animation: nf-art-rise .7s cubic-bezier(.3, 1.3, .5, 1) .15s forwards; }
+.game-card:is(:hover, :focus-visible, .playing) .nf-art-boss { animation: nf-art-rise .7s cubic-bezier(.3, 1.3, .5, 1) .75s forwards; }
+.game-card:is(:hover, :focus-visible, .playing) .nf-art-out { animation: card-out .2s ease var(--d) forwards; }
+}
+@keyframes cq-art-hide { to { fill-opacity: 0; } }
