@@ -22,7 +22,8 @@ function finishSetup(state) {
 }
 
 // Plays a legal move for the current player: finish a tunnel, sometimes build a station,
-// claim the longest affordable route, otherwise draw.
+// claim the longest affordable route, otherwise draw. A station is also the last resort: with every
+// card and ticket gone and no route to claim, it can be the only legal move left.
 function autoplay(state) {
   const player = state.players[state.cur];
   const map = ironMap(state.map, state.rev);
@@ -32,11 +33,10 @@ function autoplay(state) {
     return applyIronRoutes(state, player.seat, option
       ? { action: 'tunnel', color: option.c, count: option.n, loco: option.loco } : { action: 'tunnel', abandon: true });
   }
-  if (state.phase === 'turn' && state.turns % 9 === 4) {
-    const option = stationPayments(state.stations, player.seat, player.hand)[0];
-    const city = Object.keys(map.cities).find(key => state.stations[key] === undefined);
-    if (option && city) return applyIronRoutes(state, player.seat, { action: 'station', city, color: option.c, count: option.n, loco: option.loco });
-  }
+  const payment = state.phase === 'turn' ? stationPayments(state.stations, player.seat, player.hand)[0] : undefined;
+  const city = payment && Object.keys(map.cities).find(key => state.stations[key] === undefined);
+  const station = city && { action: 'station', city, color: payment.c, count: payment.n, loco: payment.loco };
+  if (station && state.turns % 9 === 4) return applyIronRoutes(state, player.seat, station);
   if (state.phase === 'turn') {
     const route = map.routes.filter(r => !claimProblem(state.owner, state.players.length, player.seat, player.trains, player.hand, r))
       .sort((a, b) => b.len - a.len)[0];
@@ -48,6 +48,7 @@ function autoplay(state) {
   if (state.deck.length + state.discard.length) return applyIronRoutes(state, player.seat, { action: 'draw', source: 'deck' });
   const index = state.market.findIndex(card => state.phase === 'turn' || card !== 'loco');
   if (index >= 0) return applyIronRoutes(state, player.seat, { action: 'draw', source: index });
+  if (!state.tdeck.length && station) return applyIronRoutes(state, player.seat, station);
   return applyIronRoutes(state, player.seat, { action: 'drawTickets' });
 }
 
@@ -172,7 +173,7 @@ test('Iron Routes blocks the twin track with two or three players', () => {
 });
 
 test('Iron Routes always reaches a final score on every map', () => {
-  for (let game = 0; game < 8; game++) {
+  for (let game = 0; game < MAP_IDS.length; game++) {
     const state = makeIronRoutes([0, 1, 2, 3, 4].slice(0, 2 + game % 4), { map: MAP_IDS[game % MAP_IDS.length] });
     finishSetup(state);
     let moves = 0;
@@ -187,6 +188,24 @@ test('Iron Routes always reaches a final score on every map', () => {
     assert.equal(view.scores[view.winner], state.over.rows[0].total);
     assert.equal(applyIronRoutes(state, state.seats[state.cur], { action: 'draw', source: 'deck' }), false);
   }
+});
+
+test('Iron Routes lets a player build a station when it is the only legal move left', () => {
+  const state = makeIronRoutes([0, 1]);
+  finishSetup(state);
+  for (const player of state.players) {
+    for (const color of Object.keys(player.hand)) player.hand[color] = 0;
+    player.trains = 20;
+  }
+  for (const route of ROUTES) state.owner[route.id] = 9;
+  Object.assign(state, { deck: [], discard: [], market: [], tdeck: [] });
+  state.players[0].hand.red = 1;
+  for (const move of [{ action: 'draw', source: 'deck' }, { action: 'draw', source: 0 }, { action: 'drawTickets' }]) {
+    assert.equal(applyIronRoutes(state, 0, move), false);
+  }
+  assert.equal(state.turns % 9, 0, 'not a turn on which autoplay builds by choice');
+  assert.ok(autoplay(state));
+  assert.equal(Object.values(state.stations)[0], 0);
 });
 
 test('Iron Routes scores the game when nobody at the table has a legal move', () => {
