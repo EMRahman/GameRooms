@@ -4,6 +4,10 @@ import {
   NOBODY, applyNightfall, departNightfall, endNightfall, killerCount, makeNightfall, mayChatNightfall, nightfallView,
 } from '../public/nightfall-rules.js';
 
+// The board module listens for the page being hidden; its wording needs no page.
+globalThis.document ??= { addEventListener() {} };
+const { voteReason } = await import('../public/nightfall-board.js');
+
 // Seats are given the listed roles in order.
 function game(...roles) {
   const state = makeNightfall(roles.map((_, seat) => seat), { theme: 'mafia' }, roles.map((_, seat) => `P${seat}`));
@@ -201,6 +205,45 @@ test('the doctor saves a target but not the same person twice running', () => {
   assert.equal(state.day, 2);
   assert.equal(act(state, 2, 'pick', { target: 3 }), false);
   assert.equal(act(state, 2, 'pick', { target: 2 }), true);
+});
+
+test('only the doctor is told whom they protected last night, and never whether it worked', () => {
+  const night2 = attacked => {
+    const state = game(K, S, D, C, C, C, C);
+    next(state);
+    assert.equal(nightfallView(state, 2).me.guarded, null, 'nobody on the first night');
+    choose(state, 0, attacked);
+    choose(state, 2, 3);
+    next(state);
+    assert.ok(!('guarded' in nightfallView(state, 2).me), 'not by day');
+    next(state); next(state); next(state);
+    return state;
+  };
+  const saved = night2(3), missed = night2(4);
+  for (const state of [saved, missed]) {
+    assert.equal(nightfallView(state, 2).me.guarded, 3);
+    assert.ok(!nightfallView(state, 2).me.targets.includes(3));
+    for (const seat of [0, 1, 3, 4, 5]) assert.ok(!JSON.stringify(nightfallView(state, seat)).includes('guarded'), `seat ${seat}`);
+  }
+  const { targets, ...me } = nightfallView(saved, 2).me;
+  assert.deepEqual(Object.keys(me).sort(), ['alive', 'guarded', 'locked', 'pick', 'role'], 'nothing about the result');
+});
+
+test('the verdict explains why a vote removed nobody', () => {
+  const nameOf = seat => ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay'][seat];
+  const verdict = votes => {
+    const state = game(K, S, D, C, C, C);
+    next(state); next(state); next(state);
+    for (const [seat, target] of votes) assert.ok(act(state, seat, 'pick', { target }));
+    next(state);
+    assert.equal(state.report.out, null);
+    return voteReason(nightfallView(state, 1).report.votes, nameOf);
+  };
+  assert.equal(verdict([[0, 2], [1, 2], [2, 0], [3, 0], [4, 1]]), 'Tied between Ana and Cy, 2 votes each.');
+  assert.equal(verdict([[0, 4], [1, 2], [2, 0]]), 'Tied between Ana, Cy and Eli, 1 vote each.');
+  assert.equal(verdict([[0, NOBODY], [1, NOBODY], [2, 0], [3, 0]]), 'Tied between Ana and “Nobody”, 2 votes each.');
+  assert.equal(verdict([[0, NOBODY], [1, NOBODY], [2, 0]]), '“Nobody” got the most votes.');
+  assert.equal(verdict([]), 'No votes were cast.');
 });
 
 test('illegal picks and taps from an earlier phase are refused', () => {
