@@ -435,6 +435,13 @@ and are wiped when the night ends. The room chat reaches everyone, so `mayChat(s
 seat)` closes it at night and makes it read-only for eliminated players until the game
 is over. Moves carry their `phase` and `day`, and stale ones are refused.
 
+At night the Healer's or Doctor's own view carries `me.guarded`, the player they
+protected last night, so the list can say why that name is blocked. It is drawn only
+while secrets are open, and nothing tells them whether a save worked. By day the covered
+button reads "Check my role and notes" for every living player, so it reminds the Seer
+to look for a result without pointing to them. When a vote removes nobody, the verdict
+says why, worked out from `report.votes`: a tie, a win for "Nobody", or no votes.
+
 `nightfall-demo.html` teaches the game by stepping through one scripted round. It runs the
 real rules (`nightfall-demo-steps.js`) and draws four real boards, inert, so it needs no
 room or server. A test builds every step, so a rule change that breaks the script is caught.

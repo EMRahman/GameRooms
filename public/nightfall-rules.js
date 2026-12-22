@@ -224,6 +224,8 @@ export function nightfallView(state, seat) {
   // The day vote is open: every phone sees who is voting for whom as it happens.
   if (state.phase === 'vote') view.votes = { ...state.picks };
   if (me?.role === 'seer') view.me.checks = state.checks;
+  // Only whom they chose last night, which they know already. Never whether it saved anyone.
+  if (me?.role === 'doctor' && me.alive && state.phase === 'night') view.me.guarded = state.guarded;
   if (inPack && me.alive && state.phase === 'night') {
     const pack = killers(state);
     view.pack = pack.map(player => ({ seat: player.seat, pick: state.picks[player.seat] ?? null, locked: state.locked.includes(player.seat) }));
