@@ -423,7 +423,11 @@ eliminated players see every role. Three choices protect secrets when phones sit
 by side: every living player picks a name at night whatever their role, secrets stay
 covered until tapped, and the status line is the same on every phone. Night ends when
 all living players have locked in and the pack agrees. There are no timers, so the
-host can move any phase on without waiting. Moves carry their `phase` and `day`, and
+host can move any phase on without waiting. While voting, living killers can also send
+each other `whisper` moves (one-tap phrases or up to 120 characters). Whispers live in
+the round state, go only into living killers' night views, and are wiped when the night
+ends. The room chat reaches everyone, so `mayChat(state, seat)` closes it at night and
+makes it read-only for eliminated players until the game is over. Moves carry their `phase` and `day`, and
 stale ones are refused.
 
 Games that register `depart(state, seat)` (only Nightfall so far) carry on when a

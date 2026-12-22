@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  NOBODY, applyNightfall, departNightfall, endNightfall, killerCount, makeNightfall, nightfallView,
+  NOBODY, applyNightfall, departNightfall, endNightfall, killerCount, makeNightfall, mayChatNightfall, nightfallView,
 } from '../public/nightfall-rules.js';
 
 // Seats are given the listed roles in order.
@@ -69,6 +69,43 @@ test('the pack sees each other’s votes and must agree before the night ends', 
   choose(state, 1, 4);
   assert.equal(state.phase, 'day');
   assert.equal(state.report.out, 4);
+});
+
+test('only living killers can write or read the private night messages', () => {
+  const state = game(K, K, K, S, D, C, C, C, C, C, C);
+  const say = (seat, text = 'Too obvious') => act(state, seat, 'whisper', { text });
+  assert.equal(say(0), false, 'not before the first night');
+  next(state);
+  assert.ok(say(0, '  Go with my pick '));
+  for (const text of ['', '  ', 'x'.repeat(121), 7, undefined]) assert.equal(act(state, 0, 'whisper', { text }), false);
+  for (const seat of [3, 4, 5]) assert.equal(say(seat), false, 'other roles cannot write');
+  for (const seat of [0, 1, 2]) assert.deepEqual(nightfallView(state, seat).whispers, [{ seat: 0, text: 'Go with my pick' }]);
+  departNightfall(state, 2);
+  departNightfall(state, 10);
+  for (const seat of [2, 3, 4, 5, 10]) assert.ok(!JSON.stringify(nightfallView(state, seat)).includes('Go with'), `seat ${seat} is sent nothing`);
+  assert.equal(say(2), false, 'an eliminated killer is cut off');
+  for (let i = 0; i < 60; i++) say(1, `m${i}`);
+  assert.equal(state.whispers.length, 40);
+  next(state);
+  assert.deepEqual(state.whispers, []);
+  for (let seat = 0; seat < 11; seat++) assert.equal(nightfallView(state, seat).whispers, undefined);
+  assert.equal(say(0), false, 'not by day');
+  const alone = game(K, S, D, C);
+  next(alone);
+  assert.equal(act(alone, 0, 'whisper', { text: 'hello?' }), false);
+});
+
+test('the room chat rests at night and is read-only for eliminated players', () => {
+  const state = game(K, S, D, C, C, C);
+  assert.equal(mayChatNightfall(state, 1), false);
+  next(state);
+  assert.equal(mayChatNightfall(state, 0), false);
+  choose(state, 0, 3);
+  next(state);
+  assert.equal(mayChatNightfall(state, 1), true);
+  assert.equal(mayChatNightfall(state, 3), false);
+  endNightfall(state);
+  assert.equal(mayChatNightfall(state, 3), true);
 });
 
 test('the doctor saves a target but not the same person twice running', () => {

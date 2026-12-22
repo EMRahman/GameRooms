@@ -12,7 +12,7 @@ import { ROUND_CHOICES } from './landlord-rules.js';
 import { drawLandlord } from './landlord-board.js';
 import { ROUND_CHOICES as CONQUEST_ROUNDS } from './conquest-rules.js';
 import { drawConquest } from './conquest-board.js';
-import { THEME_IDS, DEFAULT_THEME } from './nightfall-rules.js';
+import { THEME_IDS, DEFAULT_THEME, mayChatNightfall } from './nightfall-rules.js';
 import { THEMES, drawNightfall, isNight, nightfallOutcome, nightfallStatus } from './nightfall-board.js';
 
 const apiOrigin = location.origin === 'https://emrahman.github.io' && location.pathname.startsWith('/GameRooms/')
@@ -127,13 +127,14 @@ const games = {
     subtitle: 'Werewolf or Mafia · 4–16 players',
     rules: 'For a group in one room, each with a phone. Your phone deals you a secret role. At night everyone taps a name in secret, and the werewolves or Mafia vote together on who to eliminate. By day, talk it over in person, then vote someone out. Best with six or more.',
     authoritative: true,
-    // Playing in person: names matter, screens stay awake, and the chat and invite step aside during play.
+    // Playing in person: names matter, screens stay awake, and the invite steps aside during play.
     party: true,
     setting: { key: 'theme', label: 'Story', choices: THEME_IDS.map(id => [THEMES[id].title, id]), fallback: DEFAULT_THEME },
     titleFor: options => THEMES[options.theme].title,
     result: view => view.over ? view.over.team : undefined,
     outcome: nightfallOutcome,
     status: nightfallStatus,
+    mayChat: (view, seat) => mayChatNightfall(view, seat),
     draw: (container, view, submit) => drawNightfall(container, view, submit),
   },
 };
@@ -429,7 +430,7 @@ function enterRoom(code) {
       notice();
       pending = send('move', { round, seq: seq + 1, data });
       render();
-      return;
+      return pending;
     }
     const next = games[game].move(board, seat, data);
     if (next === board) {
@@ -529,8 +530,15 @@ function enterRoom(code) {
     const { party } = games[game] ?? {};
     // The board lists the players of a party game, and there is no use showing a dozen open seats.
     $('players').hidden = Boolean(party && playing);
-    $('side').hidden = Boolean(party && playing && !finished);
-    $('room').classList.toggle('solo', $('side').hidden);
+    const partyOn = Boolean(party && playing && !finished);
+    $('share').hidden = partyOn;
+    $('room').classList.toggle('solo', partyOn);
+    // Everyone reads the room chat, so it is out of reach at night, away from the pack's private messages.
+    $('chat-panel').hidden = partyOn && isNight(board);
+    const mayChat = !partyOn || games[game].mayChat(board, seat);
+    $('message').disabled = !mayChat;
+    $('message').placeholder = mayChat ? 'Write a message…' : 'You are out, so you can only read';
+    if (!unread) $('chat-summary').textContent = chatTitle();
     if (party) document.body.dataset.time = playing && isNight(board) ? 'night' : 'day';
     const shownSeats = party ? players.map(player => player.seat) : playing && roundSeats ? roundSeats : Array.from({ length: maxSeats }, (_, index) => index);
     $('players').classList.toggle('memory-players', maxSeats > 2);
@@ -590,9 +598,10 @@ function enterRoom(code) {
     $('remove').hidden = !ready || !host || !targets.length;
     selection.hidden = $('remove').hidden || maxSeats === 2;
     $('remove').textContent = playing ? party ? 'Remove offline player' : 'Free offline seat' : 'Remove player';
-    $('chat').querySelector('button').disabled = !ready;
+    $('chat').querySelector('button').disabled = !ready || !mayChat;
     renderBoard?.(board, canMove, preview, movesAllowed, { seat, host, hostSeat, people: players });
   }
+  const chatTitle = () => games[game]?.party ? 'Room chat · everyone can read this' : 'Room chat';
   function addChat(message, live = false) {
     const li = document.createElement('li');
     const name = document.createElement('strong');
@@ -600,12 +609,12 @@ function enterRoom(code) {
     li.append(name, ` · ${message.text}`);
     $('messages').append(li);
     $('messages').scrollTop = $('messages').scrollHeight;
-    if (live && !$('chat-panel').open) $('chat-summary').textContent = `Room chat (${++unread})`;
+    if (live && !$('chat-panel').open) $('chat-summary').textContent = `${chatTitle()} (${++unread})`;
   }
   $('chat-panel').ontoggle = () => {
     if ($('chat-panel').open) {
       unread = 0;
-      $('chat-summary').textContent = 'Room chat';
+      $('chat-summary').textContent = chatTitle();
     }
   };
   $('chat').onsubmit = event => {

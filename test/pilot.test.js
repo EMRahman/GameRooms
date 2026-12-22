@@ -489,6 +489,11 @@ test('Nightfall needs four players, keeps roles private and carries on when some
   await send(players[0], 'move', { round: 1, seq: 1, data: next });
   assert.equal(players[3].messages.at(-1).view.phase, 'night');
 
+  const heard = players[0].messages.length;
+  await send(players[1], 'chat', { text: 'psst' });
+  assert.equal(players[1].messages.at(-1).code, 'bad_request', 'the room chat rests at night');
+  assert.ok(!players[0].messages.slice(heard).some(msg => msg.t === 'chat'));
+
   // A citizen leaves; the round continues and the next seq follows on.
   const leaver = room.room.state.players.findLast(player => player.role === 'citizen').seat;
   await send(players[leaver], 'leave');

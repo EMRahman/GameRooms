@@ -1,7 +1,7 @@
 import { makeBattle, applyNorthstar, northstarView } from './northstar.js';
 import { makeIronRoutes, applyIronRoutes, ironRoutesView, endIronRoutes } from '../public/iron-routes-rules.js';
 import { makeLandlord, applyLandlord, landlordView, endLandlord } from '../public/landlord-rules.js';
-import { makeNightfall, applyNightfall, nightfallView, endNightfall, departNightfall } from '../public/nightfall-rules.js';
+import { makeNightfall, applyNightfall, nightfallView, endNightfall, departNightfall, mayChatNightfall } from '../public/nightfall-rules.js';
 import { makeConquest, applyConquest, conquestView, endConquest } from '../public/conquest-rules.js';
 
 // Games whose state lives only in the Durable Object. Each seat receives its own view.
@@ -13,6 +13,7 @@ import { makeConquest, applyConquest, conquestView, endConquest } from '../publi
 //     Northstar has none because a battle cannot come near the limit.
 //   depart(state, seat) -> optional: takes one player out so the round can go on without them.
 //     Games without it end when anyone leaves. In games with it, only the host can end the round.
+//   mayChat(state, seat) -> optional: whether this seat may write in the room chat right now.
 export const authoritative = {
   northstar: {
     make: () => makeBattle(),
@@ -48,5 +49,6 @@ export const authoritative = {
     finished: state => Boolean(state.over),
     end: endNightfall,
     depart: departNightfall,
+    mayChat: mayChatNightfall,
   },
 };

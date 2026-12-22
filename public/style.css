@@ -837,6 +837,17 @@ body[data-theme="mafia"][data-time="day"] { --sky-top: #6f8494; --sky-low: #dcbf
 .nf-secret h3 { font-size: 1.3rem; }
 .nf-notes { padding: 0; list-style: none; font-weight: 700; }
 .nf-prompt { color: var(--accent); font-weight: 750; }
+.nf-channel { display: grid; gap: .6rem; padding: .9rem 1rem; border: 2px solid var(--accent); border-radius: 14px; background: #0c0d1f; }
+.nf-channel > * { margin: 0; min-width: 0; }
+.nf-channel h3 { color: var(--accent); font-size: 1.05rem; }
+.nf-audience { color: var(--muted); font-size: .9rem; }
+.nf-whispers { display: grid; gap: .35rem; max-height: 11rem; overflow: auto; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.nf-whispers li { justify-self: start; max-width: 90%; padding: .4rem .7rem; border-radius: 12px; background: #23253f; }
+.nf-whispers .nf-mine { justify-self: end; background: #3a3345; }
+.nf-whispers strong { color: var(--accent); }
+.nf-quick { display: flex; flex-wrap: wrap; gap: .4rem; }
+.nf-quick button { padding: .3rem .7rem; font-size: .9rem; border-radius: 999px; }
+.nf-channel form { grid-template-columns: minmax(0, 1fr) auto; }
 .nf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
 .nf-row { display: grid; align-content: center; gap: .1rem; min-height: 56px; padding: .5rem .75rem; text-align: left; overflow-wrap: anywhere; touch-action: manipulation; }
 .nf-row small { color: var(--muted); font-weight: 600; }

@@ -1,11 +1,11 @@
-import { NOBODY } from './nightfall-rules.js';
+import { NOBODY, WHISPER_LENGTH } from './nightfall-rules.js';
 
 // Everything that differs between Werewolf and Mafia is wording and scenery. The rules are the same.
 export const THEMES = {
   werewolf: {
     title: 'Werewolf',
     place: 'village', team: 'the werewolves', teamWins: 'The werewolves win', placeWins: 'The village wins',
-    pack: 'pack', killerTag: 'a werewolf',
+    pack: 'pack', others: 'villagers', channel: 'Werewolves only', killerTag: 'a werewolf',
     taken: 'was taken in the night', voted: 'was sent away by the village', quiet: 'The village wakes to find everyone safe.',
     intro: 'Werewolves hide among the villagers. Look at your card in secret.',
     roles: {
@@ -18,7 +18,7 @@ export const THEMES = {
   mafia: {
     title: 'Mafia',
     place: 'town', team: 'the Mafia', teamWins: 'The Mafia wins', placeWins: 'The town wins',
-    pack: 'family', killerTag: 'Mafia',
+    pack: 'family', others: 'townspeople', channel: 'Mafia only', killerTag: 'Mafia',
     taken: 'was hit in the night', voted: 'was run out of town', quiet: 'The town wakes to find everyone safe.',
     intro: 'The Mafia has moved into town. Look at your card in secret.',
     roles: {
@@ -29,6 +29,9 @@ export const THEMES = {
     },
   },
 };
+
+// One tap beats typing when someone is sitting beside you.
+const QUICK = ['Go with my pick', 'I’ll go with yours', 'Too obvious', 'Someone else?', 'Lie low tomorrow'];
 
 const PROMPTS = {
   killer: 'Choose who to eliminate.',
@@ -124,6 +127,35 @@ export function drawNightfall(container, first, submitMove) {
   const prompt = el('p', 'nf-prompt');
   secret.append(icon, role, about, notes, prompt);
 
+  // The killers' private channel. It sits inside the cover, and no other phone is sent any of it.
+  const channel = el('section', 'nf-channel');
+  channel.setAttribute('aria-label', words.channel);
+  const channelTitle = el('h3', '', `🔒 ${words.channel}`);
+  const audience = el('p', 'nf-audience');
+  const whispers = el('ol', 'nf-whispers');
+  whispers.setAttribute('aria-live', 'polite');
+  const quick = el('div', 'nf-quick');
+  const quickButtons = QUICK.map(text => {
+    const button = el('button', '', text);
+    button.type = 'button';
+    button.onclick = () => act('whisper', { text });
+    return button;
+  });
+  quick.append(...quickButtons);
+  const form = el('form');
+  const input = el('input');
+  input.maxLength = WHISPER_LENGTH;
+  input.autocomplete = 'off';
+  input.placeholder = `Message your ${words.pack}…`;
+  input.setAttribute('aria-label', `Private message to your ${words.pack}`);
+  const say = el('button', '', 'Send');
+  form.append(input, say);
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (input.value.trim() && act('whisper', { text: input.value })) input.value = '';
+  };
+  channel.append(channelTitle, audience, whispers, quick, form);
+
   const list = el('div', 'nf-list');
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', 'Players');
@@ -154,11 +186,11 @@ export function drawNightfall(container, first, submitMove) {
   };
   const cast = el('p', 'nf-cast');
   container.setAttribute('aria-label', `${words.title} game`);
-  container.replaceChildren(sky, report, peek, secret, list, lock, waiting, next, cast);
+  container.replaceChildren(sky, report, peek, secret, channel, list, lock, waiting, next, cast);
   cover = () => { if (open && args) { open = false; draw(); } };
 
   function act(action, fields = {}) {
-    submitMove({ action, phase: args.view.phase, day: args.view.day, ...fields });
+    return submitMove({ action, phase: args.view.phase, day: args.view.day, ...fields });
   }
 
   function draw() {
@@ -228,6 +260,25 @@ export function drawNightfall(container, first, submitMove) {
       setText(prompt, phase !== 'night' || !me.alive ? ''
         : view.split ? `Your ${words.pack} is split. Agree on one name to end the night.` : PROMPTS[me.role]);
     }
+
+    channel.hidden = !open || !playing || !(view.pack?.length > 1);
+    if (!channel.hidden) {
+      const mates = view.pack.filter(mate => mate.seat !== args.seat).map(mate => nameOf(mate.seat));
+      setText(audience, `Only you and ${listNames(mates)} can see this. The ${words.others} can’t. It is wiped in the morning.`);
+      // Redrawn only when something new was said, so reading back is not interrupted.
+      const said = JSON.stringify(view.whispers);
+      if (whispers.dataset.said !== said) {
+        whispers.dataset.said = said;
+        whispers.replaceChildren(...view.whispers.map(({ seat, text }) => {
+          const line = el('li', seat === args.seat ? 'nf-mine' : '');
+          line.append(el('strong', '', seat === args.seat ? 'You' : nameOf(seat)), ` ${text}`);
+          return line;
+        }));
+        whispers.scrollTop = whispers.scrollHeight;
+      }
+      whispers.hidden = !view.whispers.length;
+      for (const button of [...quickButtons, say]) button.disabled = !allowed;
+    } else if (phase !== 'night') input.value = '';
 
     list.hidden = phase === 'night' && !open && !over;
     const votesFor = target => news?.kind !== 'vote' ? [] : Object.entries(news.votes).filter(([, choice]) => choice === target).map(([voter]) => nameOf(Number(voter)));

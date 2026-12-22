@@ -167,6 +167,8 @@ export class GameRoom extends DurableObject {
       case 'chat': {
         const text = typeof msg.text === 'string' ? msg.text.trim() : '';
         if (!text || text.length > 280) return error('bad_request');
+        const mayChat = authoritative[room.game]?.mayChat;
+        if (mayChat && room.phase === 'playing' && !mayChat(room.state, seat)) return error('bad_request');
         const ts = Date.now();
         if (ts - attachment.lastChatAt < 1000) return error('rate_limited');
         if (room.count >= messageLimit(room.game)) return error('room_limit');
