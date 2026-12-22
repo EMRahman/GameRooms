@@ -9,6 +9,8 @@ export const DEFAULT_THEME = 'werewolf';
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 16;
 export const NOBODY = -1;
+export const WHISPER_LENGTH = 120;
+const WHISPERS_KEPT = 40;
 
 export const killerCount = players => players <= 6 ? 1 : players <= 10 ? 2 : players <= 14 ? 3 : 4;
 
@@ -32,7 +34,7 @@ export function makeNightfall(seats, { theme = DEFAULT_THEME } = {}, names = [])
   return {
     theme, phase: 'reveal', day: 0,
     players: seats.map((seat, index) => ({ seat, name: names[index] ?? `Player ${seat + 1}`, role: roles[index], alive: true, out: null })),
-    picks: {}, locked: [],
+    picks: {}, locked: [], whispers: [],
     guarded: null, checks: [], report: null, over: null,
   };
 }
@@ -45,6 +47,7 @@ function enter(state, phase) {
   state.phase = phase;
   state.picks = {};
   state.locked = [];
+  state.whispers = [];
   if (phase === 'night') {
     state.day++;
     state.report = null;
@@ -150,6 +153,14 @@ export function applyNightfall(state, seat, move, { host = false } = {}) {
     state.locked = state.locked.filter(item => item !== seat);
     return true;
   }
+  // Private messages between living killers while they vote. They are wiped when the night ends.
+  if (move.action === 'whisper') {
+    const text = typeof move.text === 'string' ? move.text.trim() : '';
+    if (state.phase !== 'night' || player.role !== 'killer' || killers(state).length < 2 ||
+        !text || text.length > WHISPER_LENGTH) return false;
+    state.whispers = [...(state.whispers ?? []), { seat, text }].slice(-WHISPERS_KEPT);
+    return true;
+  }
   if (move.action === 'lock') {
     if (!['reveal', 'night', 'vote'].includes(state.phase) || state.locked.includes(seat)) return false;
     if (state.phase !== 'reveal' && state.picks[seat] === undefined) return false;
@@ -174,6 +185,11 @@ export function departNightfall(state, seat) {
     state.locked = state.locked.filter(item => item !== Number(voter));
   }
   if (!checkWin(state)) advanceIfReady(state);
+}
+
+// The room chat reaches everyone, so it rests at night, and eliminated players only read it.
+export function mayChatNightfall(state, seat) {
+  return Boolean(state.over) || (['day', 'vote', 'verdict'].includes(state.phase) && Boolean(find(state, seat)?.alive));
 }
 
 export function endNightfall(state) {
@@ -203,6 +219,7 @@ export function nightfallView(state, seat) {
   if (inPack && me.alive && state.phase === 'night') {
     const pack = killers(state);
     view.pack = pack.map(player => ({ seat: player.seat, pick: state.picks[player.seat] ?? null, locked: state.locked.includes(player.seat) }));
+    view.whispers = state.whispers ?? [];
     view.split = pack.every(player => state.locked.includes(player.seat)) && !packAgrees(state);
   }
   return view;
