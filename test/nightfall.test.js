@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  NOBODY, applyNightfall, departNightfall, endNightfall, killerCount, makeNightfall, nightfallView,
+} from '../public/nightfall-rules.js';
+
+// Seats are given the listed roles in order.
+function game(...roles) {
+  const state = makeNightfall(roles.map((_, seat) => seat), { theme: 'mafia' }, roles.map((_, seat) => `P${seat}`));
+  roles.forEach((role, seat) => { state.players[seat].role = role; });
+  return state;
+}
+const act = (state, seat, action, fields = {}, host = false) =>
+  applyNightfall(state, seat, { action, phase: state.phase, day: state.day, ...fields }, { host });
+const next = state => act(state, 0, 'next', {}, true);
+function choose(state, seat, target) {
+  assert.ok(act(state, seat, 'pick', { target }), `seat ${seat} picks ${target}`);
+  assert.ok(act(state, seat, 'lock'), `seat ${seat} locks`);
+}
+const K = 'killer', S = 'seer', D = 'doctor', C = 'citizen';
+
+test('deals one seer, one doctor and a pack sized to the group', () => {
+  for (let n = 4; n <= 16; n++) {
+    const { players } = makeNightfall(Array.from({ length: n }, (_, i) => i));
+    const count = role => players.filter(player => player.role === role).length;
+    assert.equal(count(K), killerCount(n));
+    assert.ok(count(K) < n - count(K));
+    assert.deepEqual([count(S), count(D)], [1, 1]);
+  }
+});
+
+test('plays a full game: reveal, night, day, vote, verdict, win', () => {
+  const state = game(K, S, D, C, C, C);
+  for (let seat = 0; seat < 6; seat++) act(state, seat, 'lock');
+  assert.equal(state.phase, 'night');
+  choose(state, 0, 5);
+  choose(state, 1, 0);
+  choose(state, 2, 1);
+  choose(state, 3, 0);
+  choose(state, 4, 0);
+  assert.equal(state.phase, 'night', 'waits for the last player');
+  choose(state, 5, 2);
+  assert.equal(state.phase, 'day');
+  assert.deepEqual(state.report, { kind: 'night', out: 5, suspicions: [[0, 2], [2, 1]] });
+  assert.deepEqual(nightfallView(state, 1).me.checks, [{ day: 1, seat: 0, killer: true }]);
+  assert.equal(act(state, 5, 'lock'), false, 'eliminated players cannot act');
+  assert.equal(act(state, 1, 'next'), false, 'only the host opens the vote');
+  next(state);
+  assert.equal(state.phase, 'vote');
+  choose(state, 0, 1);
+  for (const seat of [1, 2, 3, 4]) choose(state, seat, 0);
+  assert.equal(state.phase, 'verdict');
+  assert.equal(state.report.out, 0);
+  assert.deepEqual(state.over, { team: 'citizens', reason: 'won' });
+  assert.equal(next(state), false);
+});
+
+test('the pack sees each other’s votes and must agree before the night ends', () => {
+  const state = game(K, K, S, D, C, C, C, C);
+  next(state);
+  choose(state, 0, 4);
+  choose(state, 1, 5);
+  assert.deepEqual(nightfallView(state, 0).pack, [{ seat: 0, pick: 4, locked: true }, { seat: 1, pick: 5, locked: true }]);
+  assert.equal(nightfallView(state, 0).split, true);
+  choose(state, 2, 0);
+  choose(state, 3, 3);
+  for (const seat of [4, 5, 6, 7]) choose(state, seat, 0);
+  assert.equal(state.phase, 'night');
+  choose(state, 1, 4);
+  assert.equal(state.phase, 'day');
+  assert.equal(state.report.out, 4);
+});
+
+test('the doctor saves a target but not the same person twice running', () => {
+  const state = game(K, S, D, C, C, C);
+  next(state);
+  choose(state, 0, 3);
+  choose(state, 2, 3);
+  next(state);
+  assert.equal(state.report.out, null);
+  assert.ok(state.players.every(player => player.alive));
+  next(state); next(state); next(state);
+  assert.equal(state.phase, 'night');
+  assert.equal(state.day, 2);
+  assert.equal(act(state, 2, 'pick', { target: 3 }), false);
+  assert.equal(act(state, 2, 'pick', { target: 2 }), true);
+});
+
+test('illegal picks and taps from an earlier phase are refused', () => {
+  const state = game(K, K, S, D, C, C, C, C);
+  next(state);
+  assert.equal(act(state, 0, 'pick', { target: 1 }), false, 'packmate');
+  assert.equal(act(state, 4, 'pick', { target: 4 }), false, 'self');
+  for (const target of [NOBODY, 99, '4', null, undefined]) assert.equal(act(state, 0, 'pick', { target }), false);
+  assert.equal(act(state, 0, 'lock'), false, 'nothing chosen');
+  next(state);
+  assert.equal(applyNightfall(state, 0, { action: 'next', phase: 'night', day: 1 }, { host: true }), false);
+  assert.equal(state.phase, 'day');
+});
+
+test('a tied vote, or a vote for nobody, eliminates nobody', () => {
+  const tied = game(K, S, D, C, C, C);
+  next(tied); next(tied); next(tied);
+  choose(tied, 0, 3); choose(tied, 3, 0);
+  next(tied);
+  assert.equal(tied.report.out, null);
+  const skipped = game(K, S, D, C, C, C);
+  next(skipped);
+  assert.ok(!nightfallView(skipped, 1).me.targets.includes(NOBODY), 'not a night choice');
+  next(skipped); next(skipped);
+  assert.deepEqual(nightfallView(skipped, 1).me.targets, [0, 2, 3, 4, 5, NOBODY], 'phones offer Nobody in the vote');
+  choose(skipped, 0, NOBODY); choose(skipped, 1, NOBODY); choose(skipped, 2, 0);
+  next(skipped);
+  assert.equal(skipped.report.out, null);
+  assert.equal(skipped.phase, 'verdict');
+});
+
+test('the killers win once they match the others', () => {
+  const state = game(K, S, D, C);
+  next(state);
+  choose(state, 0, 3);
+  next(state);
+  assert.equal(state.over, null);
+  next(state);
+  choose(state, 0, 1); choose(state, 2, 1);
+  next(state);
+  assert.equal(state.over.team, 'killers');
+});
+
+test('views never reveal a living player’s role, or the pack’s choices, to anyone outside the pack', () => {
+  const state = game(K, K, S, D, C, C, C, C);
+  next(state);
+  choose(state, 0, 7);
+  choose(state, 2, 0);
+  for (const seat of [2, 3, 4]) {
+    const view = nightfallView(state, seat);
+    assert.deepEqual(view.players.filter(player => 'role' in player).map(player => player.seat), [seat]);
+    assert.equal(view.pack, undefined);
+    assert.equal(view.split, undefined);
+  }
+  assert.equal(nightfallView(state, 4).me.checks, undefined);
+  assert.deepEqual(nightfallView(state, 0).players.filter(player => player.role).map(player => player.seat), [0, 1]);
+  next(state);
+  assert.equal(nightfallView(state, 4).players[7].role, C, 'an eliminated player’s role is public');
+  assert.equal(nightfallView(state, 7).players[0].role, K, 'eliminated players may watch');
+  next(state);
+  choose(state, 0, 4);
+  assert.ok(!JSON.stringify(nightfallView(state, 5)).includes('"votes"'), 'votes stay hidden until the count');
+});
+
+test('a player leaving frees anyone who chose them and can decide the game', () => {
+  const state = game(K, S, D, C, C, C);
+  next(state);
+  choose(state, 0, 3);
+  departNightfall(state, 3);
+  assert.equal(state.players[3].out.how, 'left');
+  assert.equal(nightfallView(state, 0).me.pick, null);
+  assert.equal(nightfallView(state, 0).me.locked, false);
+  assert.equal(state.over, null);
+  departNightfall(state, 0);
+  assert.equal(state.over.team, 'citizens');
+  const limited = game(K, S, D, C);
+  endNightfall(limited);
+  assert.deepEqual(limited.over, { team: null, reason: 'limit' });
+});

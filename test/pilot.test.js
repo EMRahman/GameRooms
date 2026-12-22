@@ -460,6 +460,56 @@ test('a server-run game still in progress is scored when the room reaches its li
   assert.equal(after.view.over.reason, 'limit');
 });
 
+test('Nightfall needs four players, keeps roles private and carries on when someone leaves', async () => {
+  const context = roomContext();
+  const sockets = [];
+  context.getWebSockets = () => sockets;
+  const room = new GameRoom(context, {});
+  const ids = Array.from({ length: 6 }, () => crypto.randomUUID());
+  await room.initialize(ids[0], 'nightfall', { theme: 'mafia' });
+  assert.equal(room.info().maxSeats, 16);
+  const send = (ws, t, fields) => room.webSocketMessage(ws, JSON.stringify({ t, v: 1, ...fields }));
+  const players = ids.map(() => socket(sockets));
+  for (const seat of [0, 1, 2]) await send(players[seat], 'hello', { clientId: ids[seat], name: `Name ${seat}` });
+  await send(players[0], 'start');
+  assert.equal(players[0].messages.at(-1).code, 'bad_request');
+  for (const seat of [3, 4, 5]) await send(players[seat], 'hello', { clientId: ids[seat], name: `Name ${seat}` });
+  assert.equal(players[5].messages[0].minSeats, 4);
+  await send(players[0], 'start');
+  const { view } = players[4].messages.at(-1);
+  assert.equal(view.theme, 'mafia');
+  assert.equal(view.players[2].name, 'Name 2');
+  assert.deepEqual(view.players.filter(player => player.role).map(player => player.seat), [4]);
+
+  const next = { action: 'next', phase: 'reveal', day: 0 };
+  await send(players[1], 'move', { round: 1, seq: 1, data: next });
+  assert.equal(players[1].messages.at(-1).code, 'bad_request', 'only the host moves the game on');
+  await send(players[1], 'end');
+  assert.equal(players[1].messages.at(-1).code, 'bad_request', 'only the host ends the game');
+  await send(players[0], 'move', { round: 1, seq: 1, data: next });
+  assert.equal(players[3].messages.at(-1).view.phase, 'night');
+
+  // A citizen leaves; the round continues and the next seq follows on.
+  const leaver = room.room.state.players.findLast(player => player.role === 'citizen').seat;
+  await send(players[leaver], 'leave');
+  const other = players.find((_, seat) => seat !== leaver);
+  const state = other.messages.at(-1);
+  assert.equal(state.t, 'state');
+  assert.equal(state.seq, 2);
+  assert.equal(state.roundSeats.length, 5);
+  assert.equal(state.view.players[leaver].out.how, 'left');
+  assert.equal(room.room.phase, 'playing');
+
+  // An offline player can be taken out by the host too.
+  const host = room.room.hostSeat;
+  const offline = room.room.state.players.findLast(player => player.alive && player.seat !== host).seat;
+  players[offline].close();
+  await send(players[host], 'vacate', { seat: offline });
+  assert.equal(players[host].messages.at(-1).view.players[offline].alive, false);
+  await send(players[host], 'end');
+  assert.equal(room.room.phase, 'lobby');
+});
+
 test('relay games keep the 2,000-message allowance', async () => {
   const { messageLimit } = await import('../worker/protocol.js');
   assert.equal(messageLimit('dots_and_boxes'), 2000);

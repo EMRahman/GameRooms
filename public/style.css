@@ -717,9 +717,6 @@ button.primary:not(:disabled):hover { background: #a4efd3; }
 .game-grid .game-card .card-svg { max-height: 88%; }
 .game-grid .game-copy { flex: 1 1 auto; grid-template-rows: 1fr auto; }
 .game-grid .game-card:active { transform: scale(.98); }
-@media (min-width: 1200px) {
-  .game-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
 
 /* Setup sheet: a centred dialog, or a bottom sheet on phones. */
 .sheet {
@@ -811,3 +808,43 @@ html:has(.sheet[open]) { overflow: hidden; }
   .sheet[open] { animation: sheet-up .26s cubic-bezier(.2, .8, .3, 1); }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
+
+/* ---------- Nightfall ---------- */
+/* The whole page follows the story and the time of day. */
+body[data-theme] { --sky-top: #141a45; --sky-low: #3b3f7d; --orb: #f6e7bd; --far: #232a58; --near: #121838; --front: #0a0e24; --window: #ffc861; --star: .8; --accent: #ffd27a; --glow: #2b3478; transition: background-color .6s; background: radial-gradient(circle at 80% 0, var(--glow), transparent 34rem), #080b1c; }
+body[data-theme="werewolf"][data-time="day"] { --sky-top: #7f6fae; --sky-low: #f0a878; --orb: #fff0c4; --far: #6d5a86; --near: #3e4468; --front: #262b48; --window: #54557c; --star: 0; --accent: #ffc38f; --glow: #6b4a5e; background-color: #17121f; }
+body[data-theme="mafia"] { --sky-top: #17121c; --sky-low: #56262e; --orb: #e9d3ac; --near: #1c141b; --front: #0c080b; --window: #ffb454; --accent: #ff9f8a; --glow: #551f29; background-color: #0e090c; }
+body[data-theme="mafia"][data-time="day"] { --sky-top: #6f8494; --sky-low: #dcbf96; --orb: #fff1d0; --near: #4b4a52; --front: #2c2a31; --window: #6b6a72; --star: 0; --accent: #f0cd98; --glow: #57483c; background-color: #171415; }
+.layout.solo { grid-template-columns: minmax(0, 44rem); justify-content: center; }
+.paper.nightfall-paper { display: block; padding: 0; background: rgba(5, 6, 16, .5); overflow: hidden; }
+#board.nightfall-board { display: grid; gap: .8rem; width: 100%; aspect-ratio: auto; padding-bottom: 1rem; }
+.nightfall-board > * { margin: 0 clamp(.8rem, 3vw, 1.4rem); }
+.nightfall-board .nf-scene { margin: 0; height: clamp(110px, 24vw, 190px); background: linear-gradient(var(--sky-top), var(--sky-low)); }
+.nf-scene svg { display: block; width: 100%; height: 100%; }
+.nf-star { fill: #fff; opacity: var(--star); }
+.nf-orb { fill: var(--orb); }
+.nf-far { fill: var(--far); }
+.nf-near { fill: var(--near); }
+.nf-front { fill: var(--front); }
+.nf-window { fill: var(--window); }
+.nf-scene * { transition: fill .8s, opacity .8s; }
+.nf-report h2 { margin: 0; font-size: clamp(1.35rem, 5vw, 1.8rem); line-height: 1.15; overflow-wrap: anywhere; }
+.nf-report p { margin: .4rem 0 0; overflow-wrap: anywhere; }
+.nf-peek.nf-big { min-height: 7rem; font-size: 1.1rem; border-style: dashed; }
+.nf-secret { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .9rem; padding: 1rem; border: 1px solid var(--border); border-radius: 14px; background: #0c0d1f; }
+.nf-secret > * { grid-column: 2; margin: 0; }
+.nf-secret .nf-icon { grid-column: 1; grid-row: 1 / span 4; font-size: 2.6rem; line-height: 1.1; }
+.nf-secret h3 { font-size: 1.3rem; }
+.nf-notes { padding: 0; list-style: none; font-weight: 700; }
+.nf-prompt { color: var(--accent); font-weight: 750; }
+.nf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
+.nf-row { display: grid; align-content: center; gap: .1rem; min-height: 56px; padding: .5rem .75rem; text-align: left; overflow-wrap: anywhere; touch-action: manipulation; }
+.nf-row small { color: var(--muted); font-weight: 600; }
+.nf-row:disabled { opacity: 1; background: rgba(12, 13, 31, .5); border-color: transparent; }
+.nf-row.nf-can { border-color: var(--accent); }
+.nf-row.nf-out .nf-name { color: var(--muted); text-decoration: line-through; }
+.nf-row[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #17121f; }
+.nf-row[aria-pressed="true"] small { color: #3d3038; }
+.nf-waiting, .nf-cast { color: var(--muted); }
+.nf-cast { font-size: .88rem; }
+@media (prefers-reduced-motion: reduce) { body[data-theme], .nf-scene * { transition: none; } }

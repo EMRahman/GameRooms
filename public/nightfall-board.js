@@ -1,0 +1,283 @@
+import { NOBODY } from './nightfall-rules.js';
+
+// Everything that differs between Werewolf and Mafia is wording and scenery. The rules are the same.
+export const THEMES = {
+  werewolf: {
+    title: 'Werewolf',
+    place: 'village', team: 'the werewolves', teamWins: 'The werewolves win', placeWins: 'The village wins',
+    pack: 'pack', killerTag: 'a werewolf',
+    taken: 'was taken in the night', voted: 'was sent away by the village', quiet: 'The village wakes to find everyone safe.',
+    intro: 'Werewolves hide among the villagers. Look at your card in secret.',
+    roles: {
+      killer: ['Werewolf', 'Werewolves', '🐺', 'Each night, agree with your pack on someone to eliminate. By day, act like a villager.'],
+      seer: ['Seer', 'Seers', '🔮', 'Each night, look into one player’s heart and learn whether they are a werewolf.'],
+      doctor: ['Healer', 'Healers', '🌿', 'Each night, protect one player, yourself included. You can’t protect the same person two nights running.'],
+      citizen: ['Villager', 'Villagers', '🏡', 'You have no night power. Watch, listen, and vote the werewolves out.'],
+    },
+  },
+  mafia: {
+    title: 'Mafia',
+    place: 'town', team: 'the Mafia', teamWins: 'The Mafia wins', placeWins: 'The town wins',
+    pack: 'family', killerTag: 'Mafia',
+    taken: 'was hit in the night', voted: 'was run out of town', quiet: 'The town wakes to find everyone safe.',
+    intro: 'The Mafia has moved into town. Look at your card in secret.',
+    roles: {
+      killer: ['Mafioso', 'Mafiosi', '🎩', 'Each night, agree with your family on someone to eliminate. By day, act like an honest citizen.'],
+      seer: ['Detective', 'Detectives', '🔍', 'Each night, investigate one player and learn whether they are Mafia.'],
+      doctor: ['Doctor', 'Doctors', '🩺', 'Each night, protect one player, yourself included. You can’t protect the same person two nights running.'],
+      citizen: ['Citizen', 'Citizens', '🏠', 'You have no night power. Watch, listen, and vote the Mafia out.'],
+    },
+  },
+};
+
+const PROMPTS = {
+  killer: 'Choose who to eliminate.',
+  seer: 'Choose who to investigate.',
+  doctor: 'Choose who to protect.',
+  citizen: 'Choose who you suspect. The count is read out in the morning, without names.',
+};
+
+export const isNight = view => ['reveal', 'night'].includes(view?.phase) && !view.over;
+export function nightfallOutcome({ theme, over }) {
+  const words = THEMES[theme];
+  return over.team === 'killers' ? words.teamWins : over.team === 'citizens' ? words.placeWins : 'Game over. Nobody wins';
+}
+// The same line goes on every phone, so a glance at a neighbour's screen gives nothing away.
+export function nightfallStatus({ phase, day }) {
+  return { reveal: 'Meet your character', night: `Night ${day}`, day: `Morning ${day}`, vote: `Day ${day}: the vote`, verdict: `Day ${day}: the verdict` }[phase];
+}
+
+function scene(theme) {
+  const parts = [];
+  if (theme === 'mafia') {
+    // A fixed skyline: x, width, height.
+    const towers = [[0, 58, 84], [54, 44, 122], [94, 62, 70], [152, 40, 138], [188, 70, 96], [254, 46, 60], [296, 54, 112], [346, 38, 150], [380, 66, 88], [442, 50, 126], [488, 72, 74], [556, 40, 134], [592, 50, 92]];
+    towers.forEach(([x, w, h], tower) => {
+      parts.push(`<rect class="nf-near" x="${x}" y="${200 - h}" width="${w}" height="${h}"/>`);
+      for (let y = 210 - h; y < 180; y += 15) {
+        for (let wx = x + 8, col = 0; wx < x + w - 9; wx += 12, col++) {
+          if ((tower * 7 + col * 5 + Math.floor(y / 15) * 3) % 4 < 2) parts.push(`<rect class="nf-window" x="${wx}" y="${y}" width="5" height="7"/>`);
+        }
+      }
+    });
+    parts.push('<path class="nf-front" d="M0 188H640V200H0ZM271 188V116Q271 104 283 104H291V108H284Q275 108 275 118V188Z"/><circle class="nf-window" cx="291" cy="111" r="5"/>');
+  } else {
+    parts.push('<path class="nf-far" d="M0 142Q90 92 190 132T380 116T560 126T640 108V200H0Z"/>');
+    for (const [x, h] of [[14, 74], [44, 96], [76, 66], [108, 84], [470, 70], [502, 98], [538, 78], [574, 104], [612, 82]]) {
+      const top = 184 - h;
+      parts.push(`<path class="nf-near" d="M${x} ${top}l${h * .17} ${h * .36}h-${h * .07}l${h * .15} ${h * .32}h-${h * .08}l${h * .13} ${h * .34}h-${h * .6}l${h * .13} -${h * .34}h-${h * .08}l${h * .15} -${h * .32}h-${h * .07}Z"/>`);
+    }
+    for (const [x, y, w] of [[178, 146, 52], [250, 138, 62], [336, 148, 46], [398, 142, 54]]) {
+      parts.push(`<path class="nf-front" d="M${x - 6} ${y}L${x + w / 2} ${y - 28}L${x + w + 6} ${y}H${x + w}V200H${x}V${y}Z"/><rect class="nf-window" x="${x + w * .2}" y="${y + 9}" width="9" height="11"/><rect class="nf-window" x="${x + w * .62}" y="${y + 9}" width="9" height="11"/>`);
+    }
+    parts.push('<path class="nf-front" d="M0 182Q160 172 320 184T640 178V200H0Z"/>');
+  }
+  const stars = [[40, 30], [96, 58], [150, 22], [212, 50], [276, 26], [330, 62], [388, 34], [430, 16], [588, 44], [616, 18], [248, 78], [66, 84]]
+    .map(([x, y], index) => `<circle class="nf-star" cx="${x}" cy="${y}" r="${index % 3 ? 1.1 : 1.8}"/>`).join('');
+  return `<svg viewBox="0 0 640 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">${stars}<circle class="nf-orb" cx="510" cy="52" r="27"/>${parts.join('')}</svg>`;
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const setText = (node, text) => {
+  node.hidden = !text;
+  if (node.textContent !== text) node.textContent = text;
+};
+const listNames = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+// Locking the phone or switching apps covers the secrets again.
+let cover = () => {};
+document.addEventListener('visibilitychange', () => { if (document.hidden) cover(); });
+
+// The elements are made once and updated in place, so a choice arriving from another phone
+// never swaps out the button under someone's finger.
+export function drawNightfall(container, first, submitMove) {
+  // There is no state to draw until the first round starts.
+  if (!first) return () => {};
+  const words = THEMES[first.theme];
+  const roleName = role => words.roles[role][0];
+  let args, open = false, stage;
+
+  const sky = el('div', 'nf-scene');
+  sky.innerHTML = scene(first.theme);
+  const report = el('div', 'nf-report');
+  report.setAttribute('aria-live', 'polite');
+  const headline = el('h2');
+  const detail = el('p');
+  report.append(headline, detail);
+
+  const peek = el('button', 'nf-peek');
+  peek.type = 'button';
+  peek.onclick = () => { open = !open; draw(); };
+  const secret = el('div', 'nf-secret');
+  secret.id = 'nf-secret';
+  peek.setAttribute('aria-controls', secret.id);
+  const icon = el('span', 'nf-icon');
+  icon.setAttribute('aria-hidden', 'true');
+  const role = el('h3');
+  const about = el('p');
+  const notes = el('ul', 'nf-notes');
+  const prompt = el('p', 'nf-prompt');
+  secret.append(icon, role, about, notes, prompt);
+
+  const list = el('div', 'nf-list');
+  list.setAttribute('role', 'group');
+  list.setAttribute('aria-label', 'Players');
+  const makeRow = target => {
+    const button = el('button', 'nf-row');
+    button.type = 'button';
+    const name = el('span', 'nf-name');
+    const note = el('small');
+    button.append(name, note);
+    button.onclick = () => act('pick', { target });
+    list.append(button);
+    return { target, button, name, note };
+  };
+  const rows = first.players.map(player => makeRow(player.seat));
+  const nobody = makeRow(NOBODY);
+
+  const lock = el('button', 'primary nf-lock');
+  lock.type = 'button';
+  lock.onclick = () => act('lock');
+  const waiting = el('p', 'nf-waiting');
+  const next = el('button', 'nf-next');
+  next.type = 'button';
+  next.onclick = () => {
+    // Held from before the question, so a phase that moves on meanwhile makes this a stale, refused move.
+    const { phase, day } = args.view;
+    if (phase !== 'day' && phase !== 'verdict' && !window.confirm('Move on without waiting? Anyone who has not locked in is skipped.')) return;
+    submitMove({ action: 'next', phase, day });
+  };
+  const cast = el('p', 'nf-cast');
+  container.setAttribute('aria-label', `${words.title} game`);
+  container.replaceChildren(sky, report, peek, secret, list, lock, waiting, next, cast);
+  cover = () => { if (open && args) { open = false; draw(); } };
+
+  function act(action, fields = {}) {
+    submitMove({ action, phase: args.view.phase, day: args.view.day, ...fields });
+  }
+
+  function draw() {
+    const { view, allowed, host, hostSeat, people } = args;
+    const { phase, me, over } = view;
+    // Every new phase starts with the secrets covered.
+    if (stage !== `${phase}${view.day}`) {
+      stage = `${phase}${view.day}`;
+      open = false;
+    }
+    const person = seat => people.find(player => player.seat === seat);
+    const nameOf = seat => person(seat)?.name ?? view.players.find(player => player.seat === seat)?.name ?? 'Someone';
+    const playing = me?.alive && !over;
+    const choosing = playing && (phase === 'vote' || (phase === 'night' && open));
+    const showRoles = Boolean(over) || open;
+
+    // The morning's news makes way for the vote.
+    const news = phase === 'vote' && !over ? null : view.report;
+    const outRole = seat => {
+      const known = view.players.find(player => player.seat === seat)?.role;
+      return known ? ` They were ${known === 'killer' ? words.killerTag : `the ${roleName(known)}`}.`.replace(/the (Villager|Citizen)/, 'a $1') : '';
+    };
+    let title = '', text = '';
+    if (news?.kind === 'night') {
+      title = news.out === null ? 'Nobody was eliminated' : `${nameOf(news.out)} ${words.taken}`;
+      text = news.out === null ? words.quiet : outRole(news.out).trim();
+      if (news.suspicions.length && !over) {
+        text += ` In the night, the ${words.place} suspected ${listNames(news.suspicions.map(([seat, count]) => `${nameOf(seat)} (${count})`))}.`;
+      }
+    } else if (news?.kind === 'vote') {
+      title = news.out === null ? 'The vote removed nobody' : `${nameOf(news.out)} ${words.voted}`;
+      text = news.out === null ? 'There was a tie, or “Nobody” came out on top.' : outRole(news.out).trim();
+    } else if (phase === 'reveal') {
+      title = 'Who are you?';
+      text = words.intro;
+    } else if (phase === 'night') {
+      title = `The ${words.place} sleeps`;
+      text = 'Everyone makes a secret choice, so tapping gives nobody away.';
+    } else if (phase === 'vote') {
+      title = 'Who should go?';
+      text = 'Votes are shown once everyone has locked in. A tie removes nobody.';
+    }
+    if (over) {
+      text = `${title ? `${title}. ` : ''}${text}`;
+      title = nightfallOutcome(view);
+    }
+    setText(headline, title);
+    setText(detail, text);
+
+    peek.hidden = !me || Boolean(over);
+    peek.setAttribute('aria-expanded', String(open));
+    peek.classList.toggle('nf-big', !open && ['reveal', 'night'].includes(phase));
+    peek.textContent = open ? 'Hide my secrets' : !me?.alive ? 'Watch with roles visible'
+      : phase === 'night' ? 'Shield your screen, then tap to choose'
+      : phase === 'reveal' ? 'Shield your screen, then tap to see your role' : 'Check my role';
+    secret.hidden = !open || !me || Boolean(over);
+    if (!secret.hidden) {
+      const [name, , emoji, description] = words.roles[me.role];
+      icon.textContent = emoji;
+      role.textContent = me.alive ? name : `${name} (out)`;
+      about.textContent = me.alive ? description : 'You are out. Every role is shown below. Keep a straight face and don’t help the living.';
+      const facts = (me.checks ?? []).map(check => `Night ${check.day}: ${nameOf(check.seat)} is ${check.killer ? '' : 'not '}${words.killerTag}.`);
+      const mates = me.role === 'killer' ? view.players.filter(player => player.role === 'killer' && player !== view.players.find(item => item.seat === args.seat)) : [];
+      if (me.alive && mates.length) facts.push(`Your ${words.pack}: ${listNames(mates.map(player => nameOf(player.seat)))}.`);
+      notes.replaceChildren(...facts.map(fact => el('li', '', fact)));
+      notes.hidden = !facts.length;
+      setText(prompt, phase !== 'night' || !me.alive ? ''
+        : view.split ? `Your ${words.pack} is split. Agree on one name to end the night.` : PROMPTS[me.role]);
+    }
+
+    list.hidden = phase === 'night' && !open && !over;
+    const votesFor = target => news?.kind !== 'vote' ? [] : Object.entries(news.votes).filter(([, choice]) => choice === target).map(([voter]) => nameOf(Number(voter)));
+    for (const row of [...rows, nobody]) {
+      const player = view.players.find(item => item.seat === row.target);
+      const { target, button, name, note } = row;
+      const votes = votesFor(target);
+      if (!player) button.hidden = !(phase === 'vote' && playing) && !votes.length;
+      setText(name, player ? nameOf(target) + (target === args.seat ? ' (you)' : '') : 'Nobody');
+      const bits = [];
+      if (player && player.role && (!player.alive || showRoles)) bits.push(roleName(player.role));
+      if (player?.out) bits.push(player.out.how === 'left' ? 'left the game' : `out ${player.out.how === 'night' ? 'night' : 'day'} ${player.out.day}`);
+      if (player?.alive && !over && !person(target)?.connected) bits.push('offline');
+      if (open) {
+        const pack = (view.pack ?? []).filter(mate => mate.pick === target && mate.seat !== args.seat);
+        if (pack.length) bits.push(`${listNames(pack.map(mate => nameOf(mate.seat) + (mate.locked ? ' ✓' : '')))} chose this`);
+      }
+      if (votes.length) bits.push(`${votes.length} vote${votes.length === 1 ? '' : 's'}: ${votes.join(', ')}`);
+      setText(note, bits.join(' · '));
+      button.classList.toggle('nf-out', Boolean(player && !player.alive));
+      const can = Boolean(choosing && me.targets.includes(target));
+      button.classList.toggle('nf-can', can);
+      button.disabled = !can || !allowed;
+      const picked = choosing && me.pick === target;
+      if (choosing) button.setAttribute('aria-pressed', String(picked));
+      else button.removeAttribute('aria-pressed');
+    }
+
+    lock.hidden = !(choosing || (playing && phase === 'reveal' && open));
+    lock.disabled = !allowed || me?.locked || (choosing && me.pick === null);
+    lock.textContent = me?.locked ? 'Locked in' : phase === 'reveal' ? 'I know my role' : phase === 'vote' ? 'Lock in my vote' : 'Lock in my choice';
+
+    const slow = view.players.filter(player => player.alive && !player.ready).map(player => nameOf(player.seat));
+    const timed = ['reveal', 'night', 'vote'].includes(phase);
+    const hostName = nameOf(hostSeat);
+    setText(waiting, over ? '' : timed
+      ? (slow.length ? `Waiting for ${slow.length > 5 ? `${slow.length} players` : listNames(slow)}` : 'Everyone has locked in. The night isn’t over yet.')
+      : phase === 'day' ? `Talk it over in person.${host ? '' : ` ${hostName} opens the vote when the group is ready.`}`
+      : host ? '' : `${hostName} starts the next night.`);
+    next.hidden = !host || Boolean(over);
+    next.disabled = !allowed;
+    next.classList.toggle('primary', !timed);
+    next.textContent = timed ? 'Move on without waiting' : phase === 'day' ? 'Open the vote' : 'Begin the next night';
+    setText(cast, `In this game: ${Object.keys(words.roles).filter(key => view.roles[key])
+      .map(key => `${view.roles[key]} ${words.roles[key][view.roles[key] === 1 ? 0 : 1]}`).join(' · ')}`);
+  }
+
+  return (view, _canMove, _preview, allowed, room) => {
+    if (!view) return;
+    args = { view, allowed, ...room };
+    draw();
+  };
+}

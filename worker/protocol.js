@@ -4,6 +4,7 @@ import { GO_SIZES, goMoveData } from '../public/go-rules.js';
 import { MEMORY_LEVELS, validFlip } from '../public/memory-rules.js';
 import { ROUND_CHOICES } from '../public/landlord-rules.js';
 import { ROUND_CHOICES as CONQUEST_ROUNDS } from '../public/conquest-rules.js';
+import { THEME_IDS, DEFAULT_THEME, MIN_PLAYERS, MAX_PLAYERS } from '../public/nightfall-rules.js';
 import { MAP_IDS, DEFAULT_MAP } from '../public/iron-routes-rules.js';
 
 import { authoritative } from './authoritative.js';
@@ -12,7 +13,8 @@ export const defaultGame = 'dots_and_boxes';
 // Lifetime moves and chat messages per room. Server-run games overwrite one stored state
 // instead of adding a row per move, so they get a larger allowance.
 export const messageLimit = game => authoritative[game] ? 4000 : 2000;
-export const maxSeats = game => ({ memory_match: 5, iron_routes: 5, landlord: 6, conquest: 6 })[game] ?? 2;
+export const maxSeats = game => ({ memory_match: 5, iron_routes: 5, landlord: 6, conquest: 6, nightfall: MAX_PLAYERS })[game] ?? 2;
+export const minSeats = game => game === 'nightfall' ? MIN_PLAYERS : 2;
 export const clientIdValid = id => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id);
 
 export function roomOptions(game, options) {
@@ -28,6 +30,10 @@ export function roomOptions(game, options) {
   if (game === 'conquest') {
     const rounds = options?.rounds ?? 20;
     return CONQUEST_ROUNDS.includes(rounds) ? { rounds } : null;
+  }
+  if (game === 'nightfall') {
+    const theme = options?.theme ?? DEFAULT_THEME;
+    return THEME_IDS.includes(theme) ? { theme } : null;
   }
   if (game === 'memory_match') {
     const level = options?.level ?? 'easy';
