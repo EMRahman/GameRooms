@@ -34,7 +34,7 @@ export function makeNightfall(seats, { theme = DEFAULT_THEME } = {}, names = [])
   return {
     theme, phase: 'reveal', day: 0,
     players: seats.map((seat, index) => ({ seat, name: names[index] ?? `Player ${seat + 1}`, role: roles[index], alive: true, out: null })),
-    picks: {}, locked: [], whispers: [],
+    picks: {}, locked: [], settled: [], whispers: [],
     guarded: null, checks: [], report: null, over: null,
   };
 }
@@ -42,11 +42,16 @@ export function makeNightfall(seats, { theme = DEFAULT_THEME } = {}, names = [])
 const find = (state, seat) => state.players.find(player => player.seat === seat);
 const living = state => state.players.filter(player => player.alive);
 const killers = state => living(state).filter(player => player.role === 'killer');
+// Who has locked in at least once this phase. Changing a night choice unlocks it, and once everyone
+// has locked in it is a split pack that does so. Every phone is shown this list, never `locked`.
+// A round that was already running when this was added has no list yet.
+const settled = state => state.settled ?? state.locked;
 
 function enter(state, phase) {
   state.phase = phase;
   state.picks = {};
   state.locked = [];
+  state.settled = [];
   state.whispers = [];
   if (phase === 'night') {
     state.day++;
@@ -167,6 +172,7 @@ export function applyNightfall(state, seat, move, { host = false } = {}) {
   if (move.action === 'lock') {
     if (!['reveal', 'night', 'vote'].includes(state.phase) || state.locked.includes(seat)) return false;
     if (state.phase !== 'reveal' && state.picks[seat] === undefined) return false;
+    state.settled = [...new Set([...settled(state), seat])];
     state.locked.push(seat);
     advanceIfReady(state);
     return true;
@@ -179,14 +185,11 @@ export function departNightfall(state, seat) {
   const player = find(state, seat);
   if (!player?.alive || state.over) return;
   eliminate(state, seat, 'left');
-  delete state.picks[seat];
-  state.locked = state.locked.filter(item => item !== seat);
   // Anyone who had chosen them needs to choose again.
-  for (const [voter, target] of Object.entries(state.picks)) {
-    if (target !== seat) continue;
-    delete state.picks[voter];
-    state.locked = state.locked.filter(item => item !== Number(voter));
-  }
+  const undone = [seat, ...Object.keys(state.picks).map(Number).filter(voter => state.picks[voter] === seat)];
+  for (const voter of undone) delete state.picks[voter];
+  state.settled = settled(state).filter(item => !undone.includes(item));
+  state.locked = state.locked.filter(item => !undone.includes(item));
   if (!checkWin(state)) advanceIfReady(state);
 }
 
@@ -210,7 +213,7 @@ export function nightfallView(state, seat) {
     theme: state.theme, phase: state.phase, day: state.day, report: state.report, over: state.over, roles,
     players: state.players.map(player => ({
       seat: player.seat, name: player.name, alive: player.alive, out: player.out,
-      ready: state.locked.includes(player.seat),
+      ready: settled(state).includes(player.seat),
       ...(seesAll || !player.alive || player === me || (inPack && player.role === 'killer') ? { role: player.role } : {}),
     })),
     me: me && {

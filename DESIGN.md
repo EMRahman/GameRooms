@@ -416,21 +416,24 @@ for the same message limit. The
 online versions have no computer opponents, because those depend on timers that
 would keep a room from hibernating.
 
-**Nightfall (Werewolf or Mafia).** One rule set with two themes, for a group in the
-same room. Phases run `reveal → night → day → vote → verdict → night`. A view holds
-only the seat's own role; killers also see their pack and its live votes, and
-eliminated players see every role. Three choices protect secrets when phones sit side
-by side: every living player picks a name at night whatever their role, secrets stay
-covered until tapped, and the status line is the same on every phone. Night ends when
-all living players have locked in and the pack agrees. Day votes are public as
-they are made (`votes` in the view) and final once locked in; if the host closes the vote
-early, they count as they stand. There are no timers, so the
-host can move any phase on without waiting. While voting, living killers can also send
-each other `whisper` moves (one-tap phrases or up to 120 characters). Whispers live in
-the round state, go only into living killers' night views, and are wiped when the night
-ends. The room chat reaches everyone, so `mayChat(state, seat)` closes it at night and
-makes it read-only for eliminated players until the game is over. Moves carry their `phase` and `day`, and
-stale ones are refused.
+**Nightfall (Werewolf or Mafia).** One rule set with two themes, for a group in the same
+room. Phases run `reveal → night → day → vote → verdict → night`. A view holds only the
+seat's own role; killers also see their pack and its live votes, and eliminated players
+see every role. Three choices protect secrets when phones sit side by side: every living
+player picks a name at night whatever their role, secrets stay covered until tapped, and
+the status line is the same on every phone. Night ends when all living players have
+locked in and the pack agrees. `players[].ready` stays set at night once a seat has
+locked in, even if it then picks again, because a re-pick after everyone has locked in
+would point to a killer in a split pack. It clears each phase, and for anyone whose
+chosen player leaves. Only the seat's own `me.locked` and the pack's `pack[].locked`
+follow a re-pick. Day votes are public as they are made (`votes` in the view) and final
+once locked in; if the host closes the vote early, they count as they stand. There are
+no timers, so the host can move any phase on without waiting. While voting, living
+killers can also send each other `whisper` moves (one-tap phrases or up to 120
+characters). Whispers live in the round state, go only into living killers' night views,
+and are wiped when the night ends. The room chat reaches everyone, so `mayChat(state,
+seat)` closes it at night and makes it read-only for eliminated players until the game
+is over. Moves carry their `phase` and `day`, and stale ones are refused.
 
 `nightfall-demo.html` teaches the game by stepping through one scripted round. It runs the
 real rules (`nightfall-demo-steps.js`) and draws four real boards, inert, so it needs no
