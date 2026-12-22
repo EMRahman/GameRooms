@@ -432,6 +432,10 @@ ends. The room chat reaches everyone, so `mayChat(state, seat)` closes it at nig
 makes it read-only for eliminated players until the game is over. Moves carry their `phase` and `day`, and
 stale ones are refused.
 
+`nightfall-demo.html` teaches the game by stepping through one scripted round. It runs the
+real rules (`nightfall-demo-steps.js`) and draws four real boards, inert, so it needs no
+room or server. A test builds every step, so a rule change that breaks the script is caught.
+
 Games that register `depart(state, seat)` (only Nightfall so far) carry on when a
 player leaves: `leave` and `vacate` take that player out of the round instead of ending
 the game or offering the seat, `state` then carries the new `roundSeats`, and only the

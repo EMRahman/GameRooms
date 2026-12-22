@@ -26,7 +26,7 @@ Nightfall was made for this site. The other eight games come from the original [
 | **Iron Routes** | 2–5 | Build a rail network across North America, Europe, Asia, South America, the Middle East, Australia, Switzerland, Japan, Germany, or the United Kingdom, with tunnels and stations. Peek at any map full size before you choose. |
 | **Landlord** | 2–6 | Trade properties and compete for wealth. |
 | **Conquest** | 2–6 | Vie for control of the map. |
-| **Nightfall** | 4–16 | Play Werewolf or Mafia, with a phone each. Phones deal the secret roles and take the secret votes, with a private night channel for the werewolves or Mafia. Argue out loud, or in the room chat if you’re apart. |
+| **Nightfall** | 4–16 | Play Werewolf or Mafia, with a phone each. Phones deal the secret roles and take the secret votes, with a private night channel for the werewolves or Mafia. Argue out loud, or in the room chat if you’re apart. [Watch a sample game](https://gamerooms.ehsanr-web.workers.dev/nightfall-demo). |
 
 ## Deploy your own
 

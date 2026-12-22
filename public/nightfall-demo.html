@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081722">
+  <meta name="description" content="Step through a sample game of Nightfall, the Werewolf or Mafia game for a room full of phones.">
+  <title>How Nightfall works · Team Side Quests</title>
+  <link rel="stylesheet" href="./cards.css">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./nightfall-demo.css">
+  <script type="module" src="./nightfall-demo.js"></script>
+</head>
+<body data-theme="werewolf" data-time="night">
+<main>
+  <header class="masthead"><a href="./" class="brand">Team Side Quests</a></header>
+  <section class="demo-intro">
+    <div>
+      <h1>How Nightfall works</h1>
+      <p>Seven friends play one short game. Step through it and watch four of their phones side by side. In a real game you only ever see your own.</p>
+    </div>
+    <div class="segments" id="themes" role="radiogroup" aria-label="Story"></div>
+  </section>
+  <div class="demo-play">
+  <section class="demo-guide" aria-label="Steps">
+    <div class="demo-words" aria-live="polite">
+      <h2 id="step-title"></h2>
+      <p id="step-text"></p>
+    </div>
+    <div class="demo-nav">
+      <button type="button" id="back">Back</button>
+      <span id="step-count"></span>
+      <button type="button" id="next" class="primary">Next</button>
+    </div>
+    <div class="demo-bar" aria-hidden="true"><i id="bar"></i></div>
+  </section>
+  <section class="demo-phones" id="phones" aria-label="Four players’ phones"></section>
+  </div>
+  <section class="demo-facts">
+    <h2>The roles</h2>
+    <div class="demo-roles" id="roles"></div>
+    <h2>Good to know</h2>
+    <ul id="notes"></ul>
+    <a class="button primary" href="./#nightfall">Start a game</a>
+  </section>
+</main>
+</body>
+</html>
