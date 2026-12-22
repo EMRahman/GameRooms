@@ -54,7 +54,8 @@ function setTheme(id) {
     'Secrets cover themselves whenever the phase changes or you leave the page. Tap to look again.',
     'The host opens each vote and starts each night, and can move the game on if someone is slow. The host plays too.',
     'Playing apart? Use the room chat by day. It closes at night, and anyone who is out can read but not write.',
-    'If you leave you are out, and the game carries on without you.',
+    'If you leave you are out, and the game carries on without you. Anyone who arrives late can watch, and is dealt into the next game.',
+    'Want a narrator? Tap “Read the story aloud” on one phone.',
   ].map(text => el('li', '', text)));
   show(step);
 }

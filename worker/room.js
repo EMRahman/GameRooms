@@ -122,11 +122,14 @@ export class GameRoom extends DurableObject {
     switch (msg.t) {
       case 'start':
       case 'rematch': {
-        const roster = room.roundSeats ?? room.seats.flatMap((player, seat) => player ? [seat] : []);
+        const rules = authoritative[room.game];
+        // A game that carries on without a player also starts without one: whoever is here is dealt in,
+        // including anyone who arrived during the last round, and the rest can watch when they are back.
+        const roster = rules?.depart ? connected.map(player => player.seat)
+          : room.roundSeats ?? room.seats.flatMap((player, seat) => player ? [seat] : []);
         if (!host || roster.length < minSeats(room.game) || connected.length !== roster.length ||
             (msg.t === 'start') !== (room.phase === 'lobby')) return error('bad_request');
         if (room.count >= messageLimit(room.game)) return error('room_limit');
-        const rules = authoritative[room.game];
         if (rules && msg.t === 'rematch' && !rules.finished(room.state)) return error('bad_request');
         this.startRound(room, roster);
         break;
@@ -257,6 +260,7 @@ export class GameRoom extends DurableObject {
     const rules = authoritative[room.game];
     room.roundSeats = roster;
     room.phase = 'playing';
+    room.startedAt = Date.now();
     room.round++;
     room.seq = 0;
     room.seed = rules ? null : crypto.getRandomValues(new Uint32Array(1))[0];
@@ -279,8 +283,13 @@ export class GameRoom extends DurableObject {
     if (room.blocked.includes(msg.clientId)) return ws.close(4003, 'Removed by host');
     let seat = room.seats.findIndex(player => player?.clientId === msg.clientId);
     if (seat < 0) {
+      // Mid-round, most games offer only a seat that someone in the round has given up. A game that carries on
+      // without its players takes latecomers to watch, in a seat that was dealt no part in this round.
+      const carriesOn = Boolean(authoritative[room.game]?.depart);
+      // roundSeats loses anyone who leaves; the game's own list of players does not.
+      const dealt = carriesOn && room.state?.players.map(player => player.seat);
       seat = room.seats.findIndex((player, index) =>
-        player === null && (!room.roundSeats || room.roundSeats.includes(index)));
+        player === null && (!room.roundSeats || (carriesOn ? !dealt.includes(index) : room.roundSeats.includes(index))));
     }
     if (seat < 0) return ws.close(4009, 'Room full');
     const old = this.seated().find(peer => peer.deserializeAttachment().seat === seat);
@@ -298,7 +307,7 @@ export class GameRoom extends DurableObject {
     const chat = this.sql.exec('SELECT * FROM chat ORDER BY id DESC LIMIT 100').toArray().reverse();
     const view = room.state ? authoritative[room.game].view(room.state, seat) : undefined;
     send(ws, { t: 'welcome', view, game: room.game, phase: room.phase, round: room.round, seq: room.seq, seed: room.seed, options: room.options, seat,
-      hostSeat: room.hostSeat, maxSeats: room.seats.length, minSeats: minSeats(room.game), roundSeats: room.roundSeats, players: this.players(room), log, chat });
+      hostSeat: room.hostSeat, maxSeats: room.seats.length, minSeats: minSeats(room.game), roundSeats: room.roundSeats, startedAt: room.startedAt, players: this.players(room), log, chat });
     this.roster(room);
     // Two-seat games start as soon as the second player is connected. Larger games wait for the host.
     const filled = room.seats.flatMap((player, index) => player ? [index] : []);

@@ -35,15 +35,20 @@ export function makeNightfall(seats, { theme = DEFAULT_THEME } = {}, names = [])
     theme, phase: 'reveal', day: 0,
     players: seats.map((seat, index) => ({ seat, name: names[index] ?? `Player ${seat + 1}`, role: roles[index], alive: true, out: null })),
     picks: {}, locked: [], settled: [], whispers: [],
-    guarded: null, checks: [], report: null, over: null,
+    guarded: null, checks: [], hunches: [], report: null, over: null,
   };
 }
+
+// Nobody is eliminated on the first night, as in the original Mafia: the pack only meets. Everyone still taps
+// a name, so that no screen stands out, but only the seer's choice does anything. Takes a state or a view.
+export const isQuietNight = ({ phase, day }) => phase === 'night' && day === 1;
 
 const find = (state, seat) => state.players.find(player => player.seat === seat);
 const living = state => state.players.filter(player => player.alive);
 const killers = state => living(state).filter(player => player.role === 'killer');
 // Who has locked in at least once this phase. Changing a night choice unlocks it, and once everyone
-// has locked in it is a split pack that does so. Every phone is shown this list, never `locked`.
+// has locked in it is a split pack that does so. Phones are shown this, never `locked`, and at night
+// only whether anyone is missing: the pack talks before it agrees, so the last names would be the killers.
 // A round that was already running when this was added has no list yet.
 const settled = state => state.settled ?? state.locked;
 
@@ -101,6 +106,7 @@ const packAgrees = state => new Set(killers(state).map(({ seat }) => state.picks
 
 function resolveNight(state) {
   const alive = living(state);
+  const quiet = isQuietNight(state);
   const choice = role => {
     const player = alive.find(item => item.role === role);
     return player && state.locked.includes(player.seat) ? state.picks[player.seat] : null;
@@ -108,16 +114,20 @@ function resolveNight(state) {
   // The pack normally agrees. If the host moves the night on during a split, a tie is drawn at random.
   const votes = tally(state, killers(state));
   const tied = votes.filter(([, count]) => count === votes[0][1]);
-  const target = tied.length ? tied[randomIndex(tied.length)][0] : null;
-  const guarded = choice('doctor');
+  const target = !quiet && tied.length ? tied[randomIndex(tied.length)][0] : null;
+  const guarded = quiet ? null : choice('doctor');
   const checked = choice('seer');
   if (checked !== null) state.checks.push({ day: state.day, seat: checked, killer: find(state, checked).role === 'killer' });
-  const suspicions = tally(state, alive.filter(player => player.role === 'citizen'));
+  // Citizens have no power, so their choice is a hunch. It stays secret until the game is over.
+  for (const { seat, role } of alive) {
+    if (role === 'citizen' && state.locked.includes(seat)) (state.hunches ??= []).push({ seat, right: find(state, state.picks[seat]).role === 'killer' });
+  }
   const out = target !== null && target !== guarded ? target : null;
   if (out !== null) eliminate(state, out, 'night');
   state.guarded = guarded;
   enter(state, 'day');
-  state.report = { kind: 'night', out, suspicions };
+  // Always empty now. A page loaded before hunches became secret still reads this list each morning.
+  state.report = { kind: 'night', out, suspicions: [] };
   checkWin(state);
 }
 
@@ -141,7 +151,7 @@ function advance(state) {
 function advanceIfReady(state) {
   if (!['reveal', 'night', 'vote'].includes(state.phase)) return;
   if (!living(state).every(({ seat }) => state.locked.includes(seat))) return;
-  if (state.phase === 'night' && !packAgrees(state)) return;
+  if (state.phase === 'night' && !isQuietNight(state) && !packAgrees(state)) return;
   advance(state);
 }
 
@@ -202,6 +212,7 @@ export function endNightfall(state) {
   state.over = { team: null, reason: 'limit' };
 }
 
+// Someone who joined after the deal has no player here, and gets only what is public.
 export function nightfallView(state, seat) {
   const me = find(state, seat);
   const inPack = me?.role === 'killer';
@@ -209,11 +220,13 @@ export function nightfallView(state, seat) {
   const seesAll = Boolean(state.over) || (me && !me.alive);
   const roles = {};
   for (const { role } of state.players) roles[role] = (roles[role] ?? 0) + 1;
+  const night = state.phase === 'night' && !state.over;
   const view = {
     theme: state.theme, phase: state.phase, day: state.day, report: state.report, over: state.over, roles,
+    waiting: living(state).some(player => !settled(state).includes(player.seat)),
     players: state.players.map(player => ({
       seat: player.seat, name: player.name, alive: player.alive, out: player.out,
-      ready: settled(state).includes(player.seat),
+      ...(night ? {} : { ready: settled(state).includes(player.seat) }),
       ...(seesAll || !player.alive || player === me || (inPack && player.role === 'killer') ? { role: player.role } : {}),
     })),
     me: me && {
@@ -221,6 +234,7 @@ export function nightfallView(state, seat) {
       targets: [...state.players.map(player => player.seat), NOBODY].filter(target => mayPick(state, me, target)),
     },
   };
+  if (state.over) view.hunches = state.hunches ?? [];
   // The day vote is open: every phone sees who is voting for whom as it happens.
   if (state.phase === 'vote') view.votes = { ...state.picks };
   if (me?.role === 'seer') view.me.checks = state.checks;
@@ -228,9 +242,10 @@ export function nightfallView(state, seat) {
   if (me?.role === 'doctor' && me.alive && state.phase === 'night') view.me.guarded = state.guarded;
   if (inPack && me.alive && state.phase === 'night') {
     const pack = killers(state);
-    view.pack = pack.map(player => ({ seat: player.seat, pick: state.picks[player.seat] ?? null, locked: state.locked.includes(player.seat) }));
+    const quiet = isQuietNight(state);
+    view.pack = pack.map(player => ({ seat: player.seat, pick: quiet ? null : state.picks[player.seat] ?? null, locked: state.locked.includes(player.seat) }));
     view.whispers = state.whispers ?? [];
-    view.split = pack.every(player => state.locked.includes(player.seat)) && !packAgrees(state);
+    view.split = !quiet && pack.every(player => state.locked.includes(player.seat)) && !packAgrees(state);
   }
   return view;
 }

@@ -42,3 +42,4 @@
   .demo-words p { font-size: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) { .demo-bar i { transition: none; } }
+.demo-phone .nf-voice { display: none; }

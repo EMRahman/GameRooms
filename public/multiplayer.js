@@ -125,13 +125,14 @@ const games = {
     title: 'Nightfall',
     players: '4–16 players',
     subtitle: 'Werewolf or Mafia · 4–16 players',
-    rules: 'For a group in one room, each with a phone. Your phone deals you a secret role. At night everyone taps a name in secret, and the werewolves or Mafia vote together on who to eliminate. By day, talk it over in person, then vote someone out. Best with six or more.',
+    rules: 'For a group in one room, each with a phone. Your phone deals you a secret role. At night everyone taps a name in secret, and the werewolves or Mafia vote together on who to eliminate. The first night is quiet: nobody goes. By day, talk it over in person, then vote someone out. Best with six or more.',
     authoritative: true,
     // Playing in person: names matter, screens stay awake, and the invite steps aside during play.
     party: true,
     setting: { key: 'theme', label: 'Story', choices: THEME_IDS.map(id => [THEMES[id].title, id]), fallback: DEFAULT_THEME },
     guide: ({ theme }) => `./nightfall-demo.html#${theme}`,
-    titleFor: options => THEMES[options.theme].title,
+    // "Mafia" alone, above a Citizen's card, reads like the player's own role.
+    titleFor: options => `A game of ${THEMES[options.theme].title}`,
     result: view => view.over ? view.over.team : undefined,
     outcome: nightfallOutcome,
     status: nightfallStatus,
@@ -512,6 +513,11 @@ function enterRoom(code) {
     clearTimeout(previewTimer);
     preview = [];
   }
+  // The news is at the top of the board, and whoever has just scrolled down to a button would miss it.
+  function showNews(before) {
+    if (!games[game].party || !board || (before?.phase === board.phase && before.day === board.day && !before.over === !board.over)) return;
+    if ($('turn').getBoundingClientRect().top < 0) $('turn').scrollIntoView();
+  }
   function resetBoard(options, seed, view) {
     clearPreview();
     board = games[game].authoritative ? view : games[game].make(options, seed, roundSeats ?? []);
@@ -544,9 +550,10 @@ function enterRoom(code) {
     const winner = board ? games[game].result(board) : undefined;
     const finished = winner !== undefined;
     const connected = players.filter(player => player.connected).length;
-    const canStart = connected >= minSeats && connected === (roundSeats?.length ?? players.length);
     const playing = phase === 'playing';
     const { party } = games[game] ?? {};
+    // A party starts with whoever is here. Anyone offline can watch until the game after.
+    const canStart = connected >= minSeats && (party || connected === (roundSeats?.length ?? players.length));
     // The board lists the players of a party game, and there is no use showing a dozen open seats.
     $('players').hidden = Boolean(party && playing);
     const partyOn = Boolean(party && playing && !finished);
@@ -556,7 +563,8 @@ function enterRoom(code) {
     $('chat-panel').hidden = partyOn && isNight(board);
     const mayChat = !partyOn || games[game].mayChat(board, seat);
     $('message').disabled = !mayChat;
-    $('message').placeholder = mayChat ? 'Write a message…' : 'You are out, so you can only read';
+    $('message').placeholder = mayChat ? 'Write a message…' : `You are ${board?.me ? 'out' : 'watching'}, so you can only read`;
+    $('rules').hidden = partyOn;
     if (!unread) $('chat-summary').textContent = chatTitle();
     if (party) document.body.dataset.time = playing && isNight(board) ? 'night' : 'day';
     const shownSeats = party ? players.map(player => player.seat) : playing && roundSeats ? roundSeats : Array.from({ length: maxSeats }, (_, index) => index);
@@ -582,10 +590,11 @@ function enterRoom(code) {
     const name = index => players.find(player => player.seat === index)?.name ?? 'Other player';
     let status = canStart ? 'Ready to play' : 'Waiting for a friend';
     if (party && !playing) {
-      const missing = minSeats - players.length;
+      const missing = minSeats - connected;
       const offline = players.filter(player => !player.connected).map(player => player.name);
-      status = missing > 0 ? `${players.length} here · ${missing} more needed`
-        : offline.length ? `Waiting for ${offline.join(', ')} to reconnect` : `${players.length} here · ${host ? 'start when everyone is in' : `waiting for ${name(hostSeat)} to start`}`;
+      status = missing > 0 ? `${connected} here · ${missing} more needed`
+        : `${connected} here · ${host ? 'start when everyone is in' : `waiting for ${name(hostSeat)} to start`}`;
+      if (offline.length) status += ` · ${offline.join(', ')} offline`;
     }
     if (playing) {
       if (finished) status = games[game].outcome?.(board) ?? (winner === null ? 'Draw' : `${name(winner)} wins`);
@@ -605,7 +614,7 @@ function enterRoom(code) {
     $('paper').hidden = !playing;
     $('start').hidden = !(ready && host && (!playing || finished));
     $('start').disabled = !canStart;
-    $('start').textContent = playing ? 'Rematch' : 'Start game';
+    $('start').textContent = !playing ? 'Start game' : party ? 'Play again' : 'Rematch';
     $('end').hidden = !(ready && playing && (!party || host));
     $('leave').hidden = !ready;
     $('claim').hidden = !ready || host || players.some(player => player.seat === hostSeat && player.connected);
@@ -644,7 +653,11 @@ function enterRoom(code) {
   $('go-resign').onclick = () => {
     if (window.confirm('Resign this game?')) submitMove({ action: 'resign' });
   };
-  $('start').onclick = () => send(phase === 'playing' ? 'rematch' : 'start');
+  $('start').onclick = () => {
+    const offline = players.filter(player => !player.connected).map(player => player.name);
+    if (games[game].party && offline.length && !window.confirm(`Start without ${offline.join(', ')}? They are offline. When they are back they can watch, and join the game after.`)) return;
+    send(phase === 'playing' ? 'rematch' : 'start');
+  };
   $('end').onclick = () => {
     if (window.confirm('End this game? The room goes back to the lobby.')) send('end');
   };
@@ -684,6 +697,7 @@ function enterRoom(code) {
     };
     ws.onmessage = event => {
       const msg = JSON.parse(event.data);
+      const before = board;
       switch (msg.t) {
         case 'welcome':
           ({ phase, seat, hostSeat, round, seq, players, roundSeats } = msg);
@@ -699,7 +713,7 @@ function enterRoom(code) {
           resetBoard(msg.options, msg.seed, msg.view);
           for (const move of msg.log) board = games[game].move(board, move.seat, move.data);
           $('messages').replaceChildren();
-          msg.chat.forEach(message => addChat(message));
+          msg.chat.filter(message => !games[game].party || !(message.ts < msg.startedAt)).forEach(message => addChat(message));
           ready = true;
           pending = false;
           retries = 0;
@@ -717,6 +731,11 @@ function enterRoom(code) {
           seq = 0;
           pending = false;
           resetBoard(msg.options, msg.seed, msg.view);
+          // Talk from the last party game would mislead: "Sorry about Ravi", when Ravi is alive again.
+          if (games[game].party) {
+            $('messages').replaceChildren();
+            unread = 0;
+          }
           break;
         case 'state':
           if (!games[game].authoritative || msg.round !== round || msg.seq !== seq + 1) return ws.close(1012);
@@ -757,6 +776,7 @@ function enterRoom(code) {
           break;
       }
       if (msg.t !== 'pong') render();
+      if (msg.t === 'state' || msg.t === 'started') showNews(before);
     };
     ws.onclose = event => {
       clearInterval(pingTimer);

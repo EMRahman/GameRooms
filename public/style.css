@@ -816,7 +816,8 @@ body[data-theme="werewolf"][data-time="day"] { --sky-top: #7f6fae; --sky-low: #f
 body[data-theme="mafia"] { --sky-top: #17121c; --sky-low: #56262e; --orb: #e9d3ac; --near: #1c141b; --front: #0c080b; --window: #ffb454; --accent: #ff9f8a; --glow: #551f29; background-color: #0e090c; }
 body[data-theme="mafia"][data-time="day"] { --sky-top: #6f8494; --sky-low: #dcbf96; --orb: #fff1d0; --near: #4b4a52; --front: #2c2a31; --window: #6b6a72; --star: 0; --accent: #f0cd98; --glow: #57483c; background-color: #171415; }
 .layout.solo { grid-template-columns: minmax(0, 44rem); justify-content: center; }
-.paper.nightfall-paper { display: block; padding: 0; background: rgba(5, 6, 16, .5); overflow: hidden; }
+/* Clipped rather than hidden, which would stop the buttons below from sticking to the screen. */
+.paper.nightfall-paper { display: block; padding: 0; background: rgba(5, 6, 16, .5); overflow: hidden; overflow: clip; }
 #board.nightfall-board, .demo-phone .nightfall-board { display: grid; gap: .8rem; width: 100%; aspect-ratio: auto; padding-bottom: 1rem; }
 .nightfall-board > * { margin: 0 clamp(.8rem, 3vw, 1.4rem); }
 .nightfall-board .nf-scene { margin: 0; height: clamp(110px, 24vw, 190px); background: linear-gradient(var(--sky-top), var(--sky-low)); }
@@ -837,7 +838,8 @@ body[data-theme="mafia"][data-time="day"] { --sky-top: #6f8494; --sky-low: #dcbf
 .nf-secret h3 { font-size: 1.3rem; }
 .nf-notes { padding: 0; list-style: none; font-weight: 700; }
 .nf-prompt { color: var(--accent); font-weight: 750; }
-.nf-channel { display: grid; gap: .6rem; padding: .9rem 1rem; border: 2px solid var(--accent); border-radius: 14px; background: #0c0d1f; }
+/* Kept as quiet as the rest of the page, so it does not catch a neighbour's eye. */
+.nf-channel { display: grid; gap: .6rem; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: 14px; background: #0c0d1f; }
 .nf-channel > * { margin: 0; min-width: 0; }
 .nf-channel h3 { color: var(--accent); font-size: 1.05rem; }
 .nf-audience, .nf-quick-label { color: var(--muted); font-size: .9rem; }
@@ -860,6 +862,11 @@ body[data-theme="mafia"][data-time="day"] { --sky-top: #6f8494; --sky-low: #dcbf
 .nf-row.nf-out .nf-name { color: var(--muted); text-decoration: line-through; }
 .nf-row[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #17121f; }
 .nf-row[aria-pressed="true"] small { color: #3d3038; }
+/* The button everyone is waiting for stays in reach, however long the list of names is. */
+#board .nf-lock, #board .nf-next.primary { position: sticky; z-index: 1; bottom: calc(.7rem + env(safe-area-inset-bottom)); box-shadow: 0 0 0 .5rem rgba(9, 11, 26, .9); }
+.nf-lock:disabled { opacity: 1; color: var(--muted); background: #23253f; border-color: transparent; }
+.nf-voice { justify-self: start; font-size: .9rem; }
+.nf-voice[aria-pressed="true"] { border-color: var(--accent); }
 .nf-waiting, .nf-cast { color: var(--muted); }
 .nf-cast { font-size: .88rem; }
 @media (prefers-reduced-motion: reduce) { body[data-theme], .nf-scene * { transition: none; } }
