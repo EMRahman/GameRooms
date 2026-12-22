@@ -4,7 +4,7 @@ import { GO_SIZES, goMoveData } from '../public/go-rules.js';
 import { MEMORY_LEVELS, validFlip } from '../public/memory-rules.js';
 import { ROUND_CHOICES } from '../public/landlord-rules.js';
 import { ROUND_CHOICES as CONQUEST_ROUNDS } from '../public/conquest-rules.js';
-import { THEME_IDS, DEFAULT_THEME, MIN_PLAYERS, MAX_PLAYERS } from '../public/nightfall-rules.js';
+import { THEME_IDS, DEFAULT_THEME, EYES, MIN_PLAYERS, MAX_PLAYERS } from '../public/nightfall-rules.js';
 import { MAP_IDS, DEFAULT_MAP } from '../public/iron-routes-rules.js';
 
 import { authoritative } from './authoritative.js';
@@ -33,7 +33,8 @@ export function roomOptions(game, options) {
   }
   if (game === 'nightfall') {
     const theme = options?.theme ?? DEFAULT_THEME;
-    return THEME_IDS.includes(theme) ? { theme } : null;
+    const eyes = options?.eyes ?? 'open';
+    return THEME_IDS.includes(theme) && EYES.includes(eyes) ? { theme, eyes } : null;
   }
   if (game === 'memory_match') {
     const level = options?.level ?? 'easy';

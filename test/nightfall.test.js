@@ -419,3 +419,107 @@ test('a player leaving frees anyone who chose them and can decide the game', () 
   endNightfall(limited);
   assert.deepEqual(limited.over, { team: null, reason: 'limit' });
 });
+
+// Eyes closed, the night is taken in turns. Seats are given the listed roles in order.
+function closedGame(...roles) {
+  const state = makeNightfall(roles.map((_, seat) => seat), { theme: 'werewolf', eyes: 'closed' });
+  roles.forEach((role, seat) => { state.players[seat].role = role; });
+  return state;
+}
+const move = (state, seat, action, fields = {}, host = false) => act(state, seat, action, { turn: state.turn, ...fields }, host);
+const skip = state => move(state, 0, 'next', {}, true);
+function take(state, seat, target) {
+  assert.ok(move(state, seat, 'pick', { target }), `seat ${seat} picks ${target}`);
+  assert.ok(move(state, seat, 'lock'), `seat ${seat} locks`);
+}
+// Skips the quiet night and the day after it.
+function toClosedNight2(state) {
+  skip(state);
+  while (state.phase === 'night') skip(state);
+  skip(state); skip(state); skip(state);
+  assert.deepEqual([state.phase, state.day, state.turn], ['night', 2, 'killer']);
+}
+
+test('with eyes closed the roles wake one at a time and only they can tap', () => {
+  const state = closedGame(K, S, D, C, C, C);
+  skip(state);
+  assert.equal(state.turn, 'killer');
+  assert.deepEqual(nightfallView(state, 0).me.targets, [], 'nobody to tap on the quiet night');
+  assert.equal(move(state, 1, 'pick', { target: 0 }), false, 'the seer waits');
+  assert.equal(move(state, 3, 'lock'), false);
+  assert.ok(move(state, 0, 'lock'), 'the pack is done without a name');
+  assert.equal(state.turn, 'seer');
+  take(state, 1, 0);
+  assert.equal(state.phase, 'day', 'the doctor sleeps through the first night');
+  assert.deepEqual(state.checks, [{ day: 1, seat: 0, killer: true }]);
+
+  skip(state); skip(state); skip(state);
+  take(state, 0, 3);
+  assert.equal(state.turn, 'seer');
+  assert.equal(move(state, 0, 'pick', { target: 4 }), false, 'the pack has closed its eyes');
+  take(state, 1, 4);
+  assert.equal(state.turn, 'doctor');
+  take(state, 2, 5);
+  assert.equal(state.phase, 'day');
+  assert.equal(state.report.out, 3);
+  assert.equal(state.turn, undefined);
+  assert.deepEqual(state.hunches, []);
+});
+
+test('with eyes closed a role that is out is not called, and a skip moves on one turn', () => {
+  const state = closedGame(K, S, D, C, C, C, C);
+  toClosedNight2(state);
+  take(state, 0, 1);
+  take(state, 1, 0);
+  take(state, 2, 3);
+  assert.equal(state.players[1].alive, false, 'the seer is gone');
+  skip(state); skip(state); skip(state);
+  assert.equal(state.turn, 'killer');
+  skip(state);
+  assert.equal(state.turn, 'doctor');
+  assert.equal(act(state, 0, 'next', { turn: 'killer' }, true), false, 'a late tap does not skip the next role');
+  skip(state);
+  assert.equal(state.phase, 'day');
+  assert.equal(state.report.out, null);
+});
+
+test('with eyes closed a split pack keeps its turn until it agrees', () => {
+  const state = closedGame(K, K, S, D, C, C, C, C);
+  toClosedNight2(state);
+  take(state, 0, 4);
+  take(state, 1, 5);
+  assert.equal(state.turn, 'killer');
+  assert.equal(nightfallView(state, 1).split, true);
+  take(state, 1, 4);
+  assert.equal(state.turn, 'seer');
+  assert.equal(nightfallView(state, 0).pack, undefined, 'the pack channel shuts with the pack’s eyes');
+});
+
+test('with eyes closed the pack wakes again if the player it chose leaves', () => {
+  const state = closedGame(K, S, D, C, C, C, C);
+  toClosedNight2(state);
+  take(state, 0, 3);
+  departNightfall(state, 3);
+  assert.equal(state.turn, 'killer');
+  take(state, 0, 4);
+  take(state, 1, 0);
+  take(state, 2, 5);
+  assert.equal(state.report.out, 4);
+});
+
+test('with eyes closed the narrator calls each role, the same on every phone', () => {
+  const state = closedGame(K, S, D, C, C, C);
+  const heard = () => {
+    const lines = new Set([0, 1, 2, 3, 9].map(seat => nightfallNarration(nightfallView(state, seat), seat => `P${seat}`)));
+    assert.equal(lines.size, 1);
+    return [...lines][0];
+  };
+  skip(state);
+  assert.match(heard(), /^Night falls\..*close your eyes.*\nWerewolf, open your eyes\./);
+  skip(state);
+  assert.match(heard(), /^Werewolf, close your eyes\.\nSeer, open your eyes\./);
+  skip(state);
+  assert.match(heard(), /^Seer, close your eyes\.\nEveryone, open your eyes\. Morning comes\./);
+  skip(state);
+  assert.doesNotMatch(heard(), /eyes/);
+});

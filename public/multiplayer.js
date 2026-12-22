@@ -130,9 +130,18 @@ const games = {
     // Playing in person: names matter, screens stay awake, and the invite steps aside during play.
     party: true,
     setting: { key: 'theme', label: 'Story', choices: THEME_IDS.map(id => [THEMES[id].title, id]), fallback: DEFAULT_THEME },
+    extra: {
+      key: 'eyes', label: 'At night', choices: [['Eyes open', 'open'], ['Eyes closed', 'closed']],
+      note: value => value === 'closed'
+        ? 'For one room only. The host’s phone calls each role in turn, so turn its volume up.'
+        : 'Everyone taps at once. Works in one room or apart.',
+    },
     guide: ({ theme }) => `./nightfall-demo.html#${theme}`,
+    rulesFor: options => options.eyes === 'closed'
+      ? 'For a group in one room, each with a phone. Your phone deals you a secret role. At night everyone closes their eyes, and the host’s phone calls the werewolves or Mafia, then the Seer or Detective, then the Healer or Doctor, so turn its volume up. The first night is quiet: nobody goes. By day, talk it over, then vote someone out.'
+      : undefined,
     // "Mafia" alone, above a Citizen's card, reads like the player's own role.
-    titleFor: options => `A game of ${THEMES[options.theme].title}`,
+    titleFor: options => `A game of ${THEMES[options.theme].title}${options.eyes === 'closed' ? ', eyes closed' : ''}`,
     result: view => view.over ? view.over.team : undefined,
     outcome: nightfallOutcome,
     status: nightfallStatus,
@@ -143,7 +152,7 @@ const games = {
 
 const pageGame = location.pathname.split('/').pop().replace(/\.html$/, '');
 // The chosen size and table are remembered per page visit; each game falls back to its first option.
-const chosen = { size: games.dots_and_boxes.sizes[0], level: Object.keys(MEMORY_LEVELS)[0], rounds: 25, map: DEFAULT_MAP, theme: DEFAULT_THEME };
+const chosen = { size: games.dots_and_boxes.sizes[0], level: Object.keys(MEMORY_LEVELS)[0], rounds: 25, map: DEFAULT_MAP, theme: DEFAULT_THEME, eyes: 'open' };
 
 function pickOption(container, options, value, onPick, decorate) {
   container.replaceChildren(...options.map(([label, option]) => {
@@ -167,7 +176,7 @@ function renderSetup() {
   const meta = games[game];
   $('setup-kicker').textContent = meta.subtitle;
   $('setup-title').textContent = meta.title;
-  $('setup-rules').textContent = meta.rules;
+  $('setup-rules').textContent = meta.rulesFor?.(chosen) ?? meta.rules;
   $('size-field').hidden = !meta.sizes;
   if (meta.sizes) {
     pickOption($('size-options'), meta.sizes.map(size => [`${size} × ${size}`, size]), chosen.size, value => { chosen.size = value; });
@@ -180,6 +189,14 @@ function renderSetup() {
     $('level-label').textContent = setting.label;
     $('level-options').className = `segments ${setting.className ?? ''}`.trim();
     pickOption($('level-options'), setting.choices, chosen[setting.key], value => { chosen[setting.key] = value; }, setting.decorate);
+  }
+  // A second setting, for the one game that has two.
+  const { extra } = meta;
+  $('extra-field').hidden = !extra;
+  if (extra) {
+    $('extra-label').textContent = extra.label;
+    pickOption($('extra-options'), extra.choices, chosen[extra.key], value => { chosen[extra.key] = value; });
+    $('extra-note').textContent = extra.note(chosen[extra.key]);
   }
   $('no-options').hidden = Boolean(meta.sizes || setting);
   requireName(meta.party);
@@ -351,8 +368,9 @@ $('create').onsubmit = async event => {
     if (key) headers['X-Owner-Key'] = key;
     const options = {};
     if (games[game].sizes) options.size = chosen.size;
-    const { setting } = games[game];
+    const { setting, extra } = games[game];
     if (setting) options[setting.key] = chosen[setting.key];
+    if (extra) options[extra.key] = chosen[extra.key];
     const res = await fetch(apiUrl('/api/rooms'), {
       method: 'POST', headers,
       body: JSON.stringify({ game, clientId: id(), options }),
@@ -708,7 +726,7 @@ function enterRoom(code) {
           if (msg.options.theme) document.body.dataset.theme = msg.options.theme;
           showGuide($('guide'), games[game], msg.options);
           keepAwake();
-          $('rules').textContent = games[game].rules;
+          $('rules').textContent = games[game].rulesFor?.(msg.options) ?? games[game].rules;
           document.title = `${games[game].title} · Team Side Quests`;
           resetBoard(msg.options, msg.seed, msg.view);
           for (const move of msg.log) board = games[game].move(board, move.seat, move.data);
