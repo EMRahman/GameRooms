@@ -105,7 +105,10 @@ test('a tied vote, or a vote for nobody, eliminates nobody', () => {
   next(tied);
   assert.equal(tied.report.out, null);
   const skipped = game(K, S, D, C, C, C);
-  next(skipped); next(skipped); next(skipped);
+  next(skipped);
+  assert.ok(!nightfallView(skipped, 1).me.targets.includes(NOBODY), 'not a night choice');
+  next(skipped); next(skipped);
+  assert.deepEqual(nightfallView(skipped, 1).me.targets, [0, 2, 3, 4, 5, NOBODY], 'phones offer Nobody in the vote');
   choose(skipped, 0, NOBODY); choose(skipped, 1, NOBODY); choose(skipped, 2, 0);
   next(skipped);
   assert.equal(skipped.report.out, null);

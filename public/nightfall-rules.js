@@ -196,7 +196,7 @@ export function nightfallView(state, seat) {
     })),
     me: me && {
       role: me.role, alive: me.alive, pick: state.picks[seat] ?? null, locked: state.locked.includes(seat),
-      targets: state.players.map(player => player.seat).filter(target => mayPick(state, me, target)),
+      targets: [...state.players.map(player => player.seat), NOBODY].filter(target => mayPick(state, me, target)),
     },
   };
   if (me?.role === 'seer') view.me.checks = state.checks;
