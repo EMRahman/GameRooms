@@ -71,6 +71,29 @@ test('the pack sees each other’s votes and must agree before the night ends', 
   assert.equal(state.report.out, 4);
 });
 
+test('day votes show live, can change until locked in, and count as they stand', () => {
+  const state = game(K, S, D, C, C, C);
+  next(state);
+  act(state, 0, 'pick', { target: 3 });
+  for (let seat = 0; seat < 6; seat++) assert.equal(nightfallView(state, seat).votes, undefined, 'night choices are never in the live count');
+  next(state);
+  assert.equal(nightfallView(state, 1).votes, undefined);
+  next(state);
+  act(state, 1, 'pick', { target: 2 });
+  act(state, 3, 'pick', { target: NOBODY });
+  for (let seat = 0; seat < 6; seat++) assert.deepEqual(nightfallView(state, seat).votes, { 1: 2, 3: NOBODY });
+  assert.ok(act(state, 1, 'pick', { target: 0 }), 'free to switch before locking in');
+  assert.ok(act(state, 1, 'lock'));
+  assert.equal(act(state, 1, 'pick', { target: 2 }), false, 'final once locked in');
+  assert.deepEqual(nightfallView(state, 1).me.targets, []);
+  assert.deepEqual(nightfallView(state, 5).votes, { 1: 0, 3: NOBODY });
+  act(state, 2, 'pick', { target: 0 });
+  next(state);
+  assert.equal(state.report.out, 0, 'an unlocked vote still counts when the host closes early');
+  assert.deepEqual(state.report.votes, { 1: 0, 2: 0, 3: NOBODY });
+  assert.equal(nightfallView(state, 1).votes, undefined);
+});
+
 test('only living killers can write or read the private night messages', () => {
   const state = game(K, K, K, S, D, C, C, C, C, C, C);
   const say = (seat, text = 'Too obvious') => act(state, seat, 'whisper', { text });
@@ -180,9 +203,6 @@ test('views never reveal a living player’s role, or the pack’s choices, to a
   next(state);
   assert.equal(nightfallView(state, 4).players[7].role, C, 'an eliminated player’s role is public');
   assert.equal(nightfallView(state, 7).players[0].role, K, 'eliminated players may watch');
-  next(state);
-  choose(state, 0, 4);
-  assert.ok(!JSON.stringify(nightfallView(state, 5)).includes('"votes"'), 'votes stay hidden until the count');
 });
 
 test('a player leaving frees anyone who chose them and can decide the game', () => {

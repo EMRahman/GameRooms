@@ -850,6 +850,8 @@ body[data-theme="mafia"][data-time="day"] { --sky-top: #6f8494; --sky-low: #dcbf
 .nf-channel form { grid-template-columns: minmax(0, 1fr) auto; }
 .nf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
 .nf-row { display: grid; align-content: center; gap: .1rem; min-height: 56px; padding: .5rem .75rem; text-align: left; overflow-wrap: anywhere; touch-action: manipulation; }
+.nf-count { justify-self: start; padding: .05rem .55rem; border-radius: 999px; background: var(--accent); color: #17121f; font-size: .85rem; }
+.nf-row[aria-pressed="true"] .nf-count { background: #17121f; color: var(--accent); }
 .nf-row small { color: var(--muted); font-weight: 600; }
 .nf-row:disabled { opacity: 1; background: rgba(12, 13, 31, .5); border-color: transparent; }
 .nf-row.nf-can { border-color: var(--accent); }

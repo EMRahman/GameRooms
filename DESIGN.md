@@ -422,7 +422,9 @@ only the seat's own role; killers also see their pack and its live votes, and
 eliminated players see every role. Three choices protect secrets when phones sit side
 by side: every living player picks a name at night whatever their role, secrets stay
 covered until tapped, and the status line is the same on every phone. Night ends when
-all living players have locked in and the pack agrees. There are no timers, so the
+all living players have locked in and the pack agrees. Day votes are public as
+they are made (`votes` in the view) and final once locked in; if the host closes the vote
+early, they count as they stand. There are no timers, so the
 host can move any phase on without waiting. While voting, living killers can also send
 each other `whisper` moves (one-tap phrases or up to 120 characters). Whispers live in
 the round state, go only into living killers' night views, and are wiped when the night
