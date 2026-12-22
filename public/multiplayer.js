@@ -12,6 +12,8 @@ import { ROUND_CHOICES } from './landlord-rules.js';
 import { drawLandlord } from './landlord-board.js';
 import { ROUND_CHOICES as CONQUEST_ROUNDS } from './conquest-rules.js';
 import { drawConquest } from './conquest-board.js';
+import { THEME_IDS, DEFAULT_THEME } from './nightfall-rules.js';
+import { THEMES, drawNightfall, isNight, nightfallOutcome, nightfallStatus } from './nightfall-board.js';
 
 const apiOrigin = location.origin === 'https://emrahman.github.io' && location.pathname.startsWith('/GameRooms/')
   ? 'https://gamerooms.ehsanr-web.workers.dev' : location.origin;
@@ -119,11 +121,26 @@ const games = {
       : view.turn === seat ? 'Place your starting armies' : 'Waiting for everyone to deploy',
     draw: (container, view, submit, seat, nameOf) => drawConquest(container, seat, submit, nameOf),
   },
+  nightfall: {
+    title: 'Nightfall',
+    players: '4–16 players',
+    subtitle: 'Werewolf or Mafia · 4–16 players',
+    rules: 'For a group in one room, each with a phone. Your phone deals you a secret role. At night everyone taps a name in secret, and the werewolves or Mafia vote together on who to eliminate. By day, talk it over in person, then vote someone out. Best with six or more.',
+    authoritative: true,
+    // Playing in person: names matter, screens stay awake, and the chat and invite step aside during play.
+    party: true,
+    setting: { key: 'theme', label: 'Story', choices: THEME_IDS.map(id => [THEMES[id].title, id]), fallback: DEFAULT_THEME },
+    titleFor: options => THEMES[options.theme].title,
+    result: view => view.over ? view.over.team : undefined,
+    outcome: nightfallOutcome,
+    status: nightfallStatus,
+    draw: (container, view, submit) => drawNightfall(container, view, submit),
+  },
 };
 
 const pageGame = location.pathname.split('/').pop().replace(/\.html$/, '');
 // The chosen size and table are remembered per page visit; each game falls back to its first option.
-const chosen = { size: games.dots_and_boxes.sizes[0], level: Object.keys(MEMORY_LEVELS)[0], rounds: 25, map: DEFAULT_MAP };
+const chosen = { size: games.dots_and_boxes.sizes[0], level: Object.keys(MEMORY_LEVELS)[0], rounds: 25, map: DEFAULT_MAP, theme: DEFAULT_THEME };
 
 function pickOption(container, options, value, onPick, decorate) {
   container.replaceChildren(...options.map(([label, option]) => {
@@ -162,6 +179,7 @@ function renderSetup() {
     pickOption($('level-options'), setting.choices, chosen[setting.key], value => { chosen[setting.key] = value; }, setting.decorate);
   }
   $('no-options').hidden = Boolean(meta.sizes || setting);
+  requireName(meta.party);
 }
 
 // ---------- Iron Routes map choices and full-size peek ----------
@@ -209,6 +227,12 @@ $('peek-close').onclick = $('peek-back').onclick = () => $('map-peek').close();
 $('map-peek').onclick = event => {
   if (event.target === $('map-peek')) $('map-peek').close();
 };
+
+// Players point fingers by name in a party game, so "Player 7" will not do.
+function requireName(required = false) {
+  $('name').required = required;
+  $('name-optional').hidden = required;
+}
 
 function selectGame(game) {
   $('game').value = game;
@@ -339,6 +363,12 @@ if (inviteCode) {
     };
     const autoJoin = sessionStorage.getItem(`playing:${inviteCode}`) || Object.hasOwn(games, pageGame);
     if (autoJoin) session = enterRoom(inviteCode);
+    else {
+      requireName(false);
+      fetch(apiUrl(`/api/rooms/${inviteCode}`)).then(res => res.json())
+        .then(info => requireName(games[info.game]?.party))
+        .catch(() => {}); // Joining reports any problem with the room.
+    }
   } else notice('That room code is invalid.');
 }
 
@@ -370,11 +400,13 @@ function enterRoom(code) {
   let ws, retryTimer, pingTimer, board, seat, hostSeat, round, seq, phase;
   let game, renderBoard, previewTimer;
   let preview = [];
-  let maxSeats = 2, roundSeats;
+  let maxSeats = 2, minSeats = 2, roundSeats, wakeLock;
   let players = [];
   let checkingRoom = false;
   let retries = 0, terminal = false, ready = false, pending = false, unread = 0;
   if (matchMedia('(max-width: 710px)').matches) $('chat-panel').open = false;
+  // Kept for a reload, which joins again without asking.
+  if ($('name').value.trim()) localStorage.setItem('gamerooms-name', $('name').value.trim());
   $('room-code').textContent = code;
   $('copy').onclick = async () => {
     try {
@@ -478,6 +510,8 @@ function enterRoom(code) {
     $('paper').classList.toggle('landlord-paper', game === 'landlord');
     container.classList.toggle('conquest-board', game === 'conquest');
     $('paper').classList.toggle('conquest-paper', game === 'conquest');
+    container.classList.toggle('nightfall-board', game === 'nightfall');
+    $('paper').classList.toggle('nightfall-paper', game === 'nightfall');
     const nameOf = index => players.find(player => player.seat === index)?.name ?? `Player ${index + 1}`;
     renderBoard = games[game].draw?.(container, board, submitMove, seat, nameOf) ?? drawDots(container, board.size);
   }
@@ -490,9 +524,15 @@ function enterRoom(code) {
     const winner = board ? games[game].result(board) : undefined;
     const finished = winner !== undefined;
     const connected = players.filter(player => player.connected).length;
-    const canStart = connected >= 2 && connected === (roundSeats?.length ?? players.length);
+    const canStart = connected >= minSeats && connected === (roundSeats?.length ?? players.length);
     const playing = phase === 'playing';
-    const shownSeats = playing && roundSeats ? roundSeats : Array.from({ length: maxSeats }, (_, index) => index);
+    const { party } = games[game] ?? {};
+    // The board lists the players of a party game, and there is no use showing a dozen open seats.
+    $('players').hidden = Boolean(party && playing);
+    $('side').hidden = Boolean(party && playing && !finished);
+    $('room').classList.toggle('solo', $('side').hidden);
+    if (party) document.body.dataset.time = playing && isNight(board) ? 'night' : 'day';
+    const shownSeats = party ? players.map(player => player.seat) : playing && roundSeats ? roundSeats : Array.from({ length: maxSeats }, (_, index) => index);
     $('players').classList.toggle('memory-players', maxSeats > 2);
     $('players').replaceChildren(...shownSeats.map(index => {
       const player = players.find(item => item.seat === index);
@@ -514,8 +554,14 @@ function enterRoom(code) {
     }));
     const name = index => players.find(player => player.seat === index)?.name ?? 'Other player';
     let status = canStart ? 'Ready to play' : 'Waiting for a friend';
+    if (party && !playing) {
+      const missing = minSeats - players.length;
+      const offline = players.filter(player => !player.connected).map(player => player.name);
+      status = missing > 0 ? `${players.length} here · ${missing} more needed`
+        : offline.length ? `Waiting for ${offline.join(', ')} to reconnect` : `${players.length} here · ${host ? 'start when everyone is in' : `waiting for ${name(hostSeat)} to start`}`;
+    }
     if (playing) {
-      if (finished) status = winner === null ? 'Draw' : `${name(winner)} wins`;
+      if (finished) status = games[game].outcome?.(board) ?? (winner === null ? 'Draw' : `${name(winner)} wins`);
       else status = games[game].status?.(board, seat) ?? (board.turn === seat ? 'Your turn' : `${name(board.turn)}’s turn`);
     }
     const movesAllowed = ready && playing && !finished && !pending && !preview.length;
@@ -533,7 +579,7 @@ function enterRoom(code) {
     $('start').hidden = !(ready && host && (!playing || finished));
     $('start').disabled = !canStart;
     $('start').textContent = playing ? 'Rematch' : 'Start game';
-    $('end').hidden = !(ready && playing);
+    $('end').hidden = !(ready && playing && (!party || host));
     $('leave').hidden = !ready;
     $('claim').hidden = !ready || host || players.some(player => player.seat === hostSeat && player.connected);
     const targets = players.filter(player => player.seat !== seat && (!playing || !player.connected));
@@ -543,9 +589,9 @@ function enterRoom(code) {
     if (targets.some(player => String(player.seat) === selected)) selection.value = selected;
     $('remove').hidden = !ready || !host || !targets.length;
     selection.hidden = $('remove').hidden || maxSeats === 2;
-    $('remove').textContent = playing ? 'Free offline seat' : 'Remove player';
+    $('remove').textContent = playing ? party ? 'Remove offline player' : 'Free offline seat' : 'Remove player';
     $('chat').querySelector('button').disabled = !ready;
-    renderBoard?.(board, canMove, preview, movesAllowed);
+    renderBoard?.(board, canMove, preview, movesAllowed, { seat, host, hostSeat, people: players });
   }
   function addChat(message, live = false) {
     const li = document.createElement('li');
@@ -575,7 +621,8 @@ function enterRoom(code) {
     if (window.confirm('End this game? The room goes back to the lobby.')) send('end');
   };
   $('leave').onclick = () => {
-    if (phase === 'playing' && !window.confirm('Leave the room? This ends the current game for everyone.')) return;
+    const question = games[game].party ? 'Leave the room? You will be out of this game and can’t rejoin it.' : 'Leave the room? This ends the current game for everyone.';
+    if (phase === 'playing' && !window.confirm(question)) return;
     send('leave');
   };
   $('claim').onclick = () => send('claim_host');
@@ -613,8 +660,11 @@ function enterRoom(code) {
         case 'welcome':
           ({ phase, seat, hostSeat, round, seq, players, roundSeats } = msg);
           maxSeats = msg.maxSeats ?? 2;
+          minSeats = msg.minSeats ?? 2;
           game = msg.game;
-          $('room-title').textContent = games[game].title;
+          $('room-title').textContent = games[game].titleFor?.(msg.options) ?? games[game].title;
+          if (msg.options.theme) document.body.dataset.theme = msg.options.theme;
+          keepAwake();
           $('rules').textContent = games[game].rules;
           document.title = `${games[game].title} · Team Side Quests`;
           resetBoard(msg.options, msg.seed, msg.view);
@@ -644,6 +694,7 @@ function enterRoom(code) {
           seq = msg.seq;
           pending = false;
           board = msg.view;
+          roundSeats = msg.roundSeats ?? roundSeats;
           break;
         case 'move': {
           if (msg.round !== round || msg.seq !== seq + 1) return ws.close(1012);
@@ -705,8 +756,17 @@ function enterRoom(code) {
     $('reconnect').hidden = true;
     connect();
   };
+  // A phone that dozes off in a party game drops its player, so ask for the screen to stay on.
+  // Browsers release the lock when the page is hidden.
+  async function keepAwake() {
+    if (!games[game]?.party || document.hidden || (wakeLock && !wakeLock.released)) return;
+    try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* Low battery, or not supported. */ }
+  }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !terminal) connect();
+    if (!document.hidden && !terminal) {
+      connect();
+      keepAwake();
+    }
   });
   connect();
   return { code };

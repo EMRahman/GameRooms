@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { defaultGame, clientIdValid, maxSeats, roomMove, messageLimit } from './protocol.js';
+import { defaultGame, clientIdValid, maxSeats, minSeats, roomMove, messageLimit } from './protocol.js';
 import { authoritative } from './authoritative.js';
 
 const hour = 3600000;
@@ -123,7 +123,7 @@ export class GameRoom extends DurableObject {
       case 'start':
       case 'rematch': {
         const roster = room.roundSeats ?? room.seats.flatMap((player, seat) => player ? [seat] : []);
-        if (!host || roster.length < 2 || connected.length !== roster.length ||
+        if (!host || roster.length < minSeats(room.game) || connected.length !== roster.length ||
             (msg.t === 'start') !== (room.phase === 'lobby')) return error('bad_request');
         if (room.count >= messageLimit(room.game)) return error('room_limit');
         const rules = authoritative[room.game];
@@ -132,7 +132,7 @@ export class GameRoom extends DurableObject {
         break;
       }
       case 'end':
-        if (room.phase !== 'playing') return error('bad_request');
+        if (room.phase !== 'playing' || (authoritative[room.game]?.depart && !host)) return error('bad_request');
         this.endRound(room);
         this.room = room;
         this.broadcast({ t: 'ended' });
@@ -145,7 +145,7 @@ export class GameRoom extends DurableObject {
         if (msg.round !== room.round || (!rules && msg.seq !== room.seq + 1)) return send(ws, { t: 'error', code: 'seq_mismatch', expectedSeq: room.seq + 1 });
         if (room.count >= messageLimit(room.game)) return error('room_limit');
         if (rules) {
-          if (!rules.apply(room.state, seat, msg.data)) return error('bad_request');
+          if (!rules.apply(room.state, seat, msg.data, { host })) return error('bad_request');
           room.seq++;
           room.count++;
           this.finishAtLimit(room);
@@ -187,8 +187,9 @@ export class GameRoom extends DurableObject {
         break;
       }
       case 'leave': {
-        // Leaving mid-game ends the game for everyone still here.
-        const ending = room.phase === 'playing';
+        // Leaving mid-game ends the game for everyone still here, unless it can go on without them.
+        const departed = this.depart(room, seat);
+        const ending = room.phase === 'playing' && !departed;
         if (ending) this.endRound(room);
         room.seats[seat] = null;
         if (host) room.hostSeat = connected.find(player => player.seat !== seat)?.seat ?? room.seats.findIndex(Boolean);
@@ -196,6 +197,7 @@ export class GameRoom extends DurableObject {
         if (ending) this.broadcast({ t: 'ended' });
         ws.close(4000, 'Left room');
         this.roster(room);
+        if (departed) this.sendDeparture(room);
         break;
       }
       case 'kick':
@@ -205,10 +207,12 @@ export class GameRoom extends DurableObject {
         if (!host || !Number.isInteger(target) || target === seat || !room.seats[target] ||
             (kicking ? room.phase !== 'lobby' : room.phase !== 'playing' || connected.some(player => player.seat === target))) return error('bad_request');
         if (kicking) room.blocked.push(room.seats[target].clientId);
+        const departed = !kicking && this.depart(room, target);
         room.seats[target] = null;
         this.room = room;
         this.seated().find(peer => peer.deserializeAttachment().seat === target)?.close(4003, 'Removed by host');
         this.roster(room);
+        if (departed) this.sendDeparture(room);
         break;
       }
       case 'claim_host':
@@ -221,6 +225,20 @@ export class GameRoom extends DurableObject {
         return error('bad_request');
     }
     await this.storage.setAlarm(Date.now() + (this.seated().length ? 48 : 24) * hour);
+  }
+
+  // Takes one player out of a running round. False when this game cannot continue without them.
+  depart(room, seat) {
+    const rules = authoritative[room.game];
+    if (!rules?.depart || room.phase !== 'playing' || room.roundSeats.length < 2) return false;
+    rules.depart(room.state, seat);
+    room.roundSeats = room.roundSeats.filter(item => item !== seat);
+    room.seq++;
+    return true;
+  }
+
+  sendDeparture(room) {
+    this.sendViews(room, { t: 'state', round: room.round, seq: room.seq, roundSeats: room.roundSeats });
   }
 
   // Once a room has used its allowance, no more moves are accepted, so a server-run game
@@ -240,7 +258,7 @@ export class GameRoom extends DurableObject {
     room.round++;
     room.seq = 0;
     room.seed = rules ? null : crypto.getRandomValues(new Uint32Array(1))[0];
-    if (rules) room.state = rules.make(roster, room.options);
+    if (rules) room.state = rules.make(roster, room.options, roster.map(index => room.seats[index]?.name));
     this.room = room;
     const started = { t: 'started', round: room.round, seed: room.seed, options: room.options, roundSeats: room.roundSeats, players: this.players(room) };
     if (rules) this.sendViews(room, started);
@@ -278,7 +296,7 @@ export class GameRoom extends DurableObject {
     const chat = this.sql.exec('SELECT * FROM chat ORDER BY id DESC LIMIT 100').toArray().reverse();
     const view = room.state ? authoritative[room.game].view(room.state, seat) : undefined;
     send(ws, { t: 'welcome', view, game: room.game, phase: room.phase, round: room.round, seq: room.seq, seed: room.seed, options: room.options, seat,
-      hostSeat: room.hostSeat, maxSeats: room.seats.length, roundSeats: room.roundSeats, players: this.players(room), log, chat });
+      hostSeat: room.hostSeat, maxSeats: room.seats.length, minSeats: minSeats(room.game), roundSeats: room.roundSeats, players: this.players(room), log, chat });
     this.roster(room);
     // Two-seat games start as soon as the second player is connected. Larger games wait for the host.
     const filled = room.seats.flatMap((player, index) => player ? [index] : []);

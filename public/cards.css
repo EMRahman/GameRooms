@@ -73,6 +73,7 @@
       background-image: linear-gradient(rgba(170, 205, 245, .06) 1px, transparent 1px), linear-gradient(90deg, rgba(170, 205, 245, .06) 1px, transparent 1px);
       background-size: 20px 20px;
     }
+.art-nightfall { --card-bg: linear-gradient(90deg, #1b2450, #2a1c48 52%, #43202c); }
 .art-landlord { --card-bg: radial-gradient(circle at 45% 38%, #1f5b46, #0a261d 72%); }
 .art-landlord::before {
       inset: 0;

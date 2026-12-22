@@ -34,6 +34,7 @@ playable pilot, anyone can deploy their own copy on a free Cloudflare account.
 | landlord | 2-6 | Deck order only | Authoritative (shipped) |
 | iron_routes | 2-5 | Hidden hands and tickets | Authoritative (shipped) |
 | conquest | 2-6 | Hidden hands and deployments | Authoritative (shipped) |
+| nightfall | 4-16 | Hidden roles, night choices and votes | Authoritative (shipped; not in `Games`) |
 
 Single-player games (snake, pocket_snake, driftbelt, linefall) remain only in `Games`.
 The first release covers the four open-information games. Hidden-information games
@@ -324,7 +325,7 @@ is stored for replay.
   the public limits. Owners can set the key in the Cloudflare dashboard after deployment.
 - **Per-room lifetime limit.** Each room accepts up to 2,000 moves and chat messages
   combined (4 KB each) across all rounds. Server-run games (`northstar`, `iron_routes`,
-  `landlord`, `conquest`) get 4,000, because each of their moves overwrites the one
+  `landlord`, `conquest`, `nightfall`) get 4,000, because each of their moves overwrites the one
   stored game state instead of adding a row, so the room's storage does not grow and
   expiry deletes almost nothing. Each of those moves is still one row write, so the
   worst case is 10 full rooms × 4,000 = 40,000 of the 100,000 daily writes. The
@@ -404,7 +405,7 @@ move log stays empty, so a reconnecting client rebuilds from `welcome.view`.
 Authoritative moves skip the `seq === expectedSeq` check because the server
 validates them against its own state. Simultaneous moves, such as every
 Iron Routes player choosing starting tickets at once, all succeed in arrival order.
-Rematch requires `finished(state)`. Northstar, Iron Routes, Landlord and Conquest use this path.
+Rematch requires `finished(state)`. Northstar, Iron Routes, Landlord, Conquest and Nightfall use this path.
 Landlord runs on the server so dice and card draws cannot be forged; every game is
 timed (15, 25 or 40 rounds) because an untimed game can exceed the room's message limit.
 Conquest runs on the server so dice, card draws and hands stay honest. Territories are
@@ -414,6 +415,21 @@ blitz is one message, and games are timed (10, 20 or 30 rounds, most territory w
 for the same message limit. The
 online versions have no computer opponents, because those depend on timers that
 would keep a room from hibernating.
+
+**Nightfall (Werewolf or Mafia).** One rule set with two themes, for a group in the
+same room. Phases run `reveal → night → day → vote → verdict → night`. A view holds
+only the seat's own role; killers also see their pack and its live votes, and
+eliminated players see every role. Three choices protect secrets when phones sit side
+by side: every living player picks a name at night whatever their role, secrets stay
+covered until tapped, and the status line is the same on every phone. Night ends when
+all living players have locked in and the pack agrees. There are no timers, so the
+host can move any phase on without waiting. Moves carry their `phase` and `day`, and
+stale ones are refused.
+
+Games that register `depart(state, seat)` (only Nightfall so far) carry on when a
+player leaves: `leave` and `vacate` take that player out of the round instead of ending
+the game or offering the seat, `state` then carries the new `roundSeats`, and only the
+host may send `end`. `minSeats` in `protocol.js` sets the players needed to start.
 
 Because games already separate pure deterministic rules from rendering in phases
 1-2, step 1 requires no transport rewrite.

@@ -291,6 +291,25 @@
               <div class="game-meta"><span>2–6 players</span><span>Strategy</span><span>Touch ready</span></div>
             </div>
           </div>
+          <div class="game-card" role="button" tabindex="0" aria-haspopup="dialog" data-game="nightfall">
+  <div class="game-art art-nightfall" aria-hidden="true">
+                <span class="art-label">Party</span>
+                <svg class="card-svg" viewBox="0 0 300 150" focusable="false">
+                  <g fill="#fff" opacity=".7"><circle cx="28" cy="42" r="1"/><circle cx="58" cy="20" r="1.4"/><circle cx="96" cy="34" r="1"/><circle cx="206" cy="22" r="1.2"/><circle cx="252" cy="30" r="1"/><circle cx="280" cy="14" r="1.4"/></g>
+                  <circle cx="150" cy="52" r="33" fill="#f6e7bd"/><circle cx="139" cy="44" r="6" fill="#e2cf9e"/><circle cx="160" cy="62" r="8" fill="#e2cf9e"/><circle cx="157" cy="37" r="3.5" fill="#e2cf9e"/>
+                  <path d="M0 122Q40 98 80 114T150 104V150H0z" fill="#26305c"/>
+                  <g fill="#0e1430"><path d="M16 86l10.4 23.2h-4.1l9.9 34.8h-32.5l9.9 -34.8h-4.1z"/><path d="M40 102l7.9 17.6h-3.1l7.5 26.4h-24.6l7.5 -26.4h-3.1z"/><path d="M140 100l8.3 18.4h-3.2l7.8 27.6h-25.8l7.8 -27.6h-3.2z"/><path d="M58 118L80 98L102 118H98V150H62V118z"/><path d="M98 124L115 109L132 124H129V150H101V124z"/></g>
+                  <g fill="#ffc861"><path d="M69 122h7v9h-7zM84 122h7v9h-7zM111 128h7v8h-7z"/></g>
+                  <g fill="#1d1420"><path d="M158 150V84h24V150z"/><path d="M180 150V58h20V150z"/><path d="M198 150V96h28V150z"/><path d="M224 150V46h22V150z"/><path d="M244 150V78h26V150z"/><path d="M268 150V62h32V150z"/></g><g fill="#ffb454"><path d="M164 92h4v6h-4z"/><path d="M172 108h4v6h-4z"/><path d="M164 122h4v6h-4z"/><path d="M185 66h4v6h-4z"/><path d="M192 82h4v6h-4z"/><path d="M185 98h4v6h-4z"/><path d="M204 104h4v6h-4z"/><path d="M214 116h4v6h-4z"/><path d="M229 54h4v6h-4z"/><path d="M237 70h4v6h-4z"/><path d="M229 86h4v6h-4z"/><path d="M237 102h4v6h-4z"/><path d="M250 86h4v6h-4z"/><path d="M260 102h4v6h-4z"/><path d="M275 70h4v6h-4z"/><path d="M287 86h4v6h-4z"/><path d="M275 102h4v6h-4z"/><path d="M287 118h4v6h-4z"/></g>
+                  <path d="M0 144Q75 137 150 145H300V150H0z" fill="#0a0d20"/>
+                </svg>
+              </div>
+            <div class="game-copy">
+              <div><h3>Nightfall</h3><p>Werewolf or Mafia for a room full of friends. Secret roles on every phone, accusations out loud.</p></div>
+              <span class="play-arrow" aria-hidden="true">↗</span>
+              <div class="game-meta"><span>4–16 players</span><span>Deduction</span><span>In person</span></div>
+            </div>
+          </div>
       </div>
       </div>
     </div>
@@ -318,7 +337,7 @@
       </div>
       <p class="rules" id="rules"></p>
     </section>
-    <aside class="side">
+    <aside class="side" id="side">
       <section class="share" aria-labelledby="share-title">
         <h2 id="share-title">Invite a friend</h2>
         <div id="qr"></div>
@@ -353,7 +372,7 @@
         </div>
         <p class="field-note" id="no-options" hidden>No settings for this game.</p>
         <div class="name-row">
-          <label for="name">Your name <small>(optional)</small></label>
+          <label for="name">Your name <small id="name-optional">(optional)</small></label>
           <input id="name" maxlength="20" autocomplete="nickname" placeholder="Player name">
         </div>
         <details class="owner-details">

@@ -14,7 +14,7 @@
 
 ## Games
 
-These eight games come from the original [Side Quest arcade](https://emrahman.github.io/Games/).
+Nightfall was made for this site. The other eight games come from the original [Side Quest arcade](https://emrahman.github.io/Games/).
 
 | Game | Players | What you do |
 |---|---|---|
@@ -26,6 +26,7 @@ These eight games come from the original [Side Quest arcade](https://emrahman.gi
 | **Iron Routes** | 2–5 | Build a rail network across North America, Europe, Asia, South America, the Middle East, Australia, Switzerland, Japan, Germany, or the United Kingdom, with tunnels and stations. Peek at any map full size before you choose. |
 | **Landlord** | 2–6 | Trade properties and compete for wealth. |
 | **Conquest** | 2–6 | Vie for control of the map. |
+| **Nightfall** | 4–16 | Play Werewolf or Mafia in one room, with a phone each. Phones deal the secret roles and take the secret votes; the arguing happens out loud. |
 
 ## Deploy your own
 
