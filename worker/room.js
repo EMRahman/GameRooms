@@ -259,7 +259,6 @@ export class GameRoom extends DurableObject {
   startRound(room, roster) {
     const rules = authoritative[room.game];
     room.roundSeats = roster;
-    room.dealt = roster;
     room.phase = 'playing';
     room.startedAt = Date.now();
     room.round++;
@@ -277,7 +276,6 @@ export class GameRoom extends DurableObject {
     room.phase = 'lobby';
     room.seed = null;
     delete room.roundSeats;
-    delete room.dealt;
     delete room.state;
   }
 
@@ -288,7 +286,8 @@ export class GameRoom extends DurableObject {
       // Mid-round, most games offer only a seat that someone in the round has given up. A game that carries on
       // without its players takes latecomers to watch, in a seat that was dealt no part in this round.
       const carriesOn = Boolean(authoritative[room.game]?.depart);
-      const dealt = room.dealt ?? room.roundSeats;
+      // roundSeats loses anyone who leaves; the game's own list of players does not.
+      const dealt = carriesOn && room.state?.players.map(player => player.seat);
       seat = room.seats.findIndex((player, index) =>
         player === null && (!room.roundSeats || (carriesOn ? !dealt.includes(index) : room.roundSeats.includes(index))));
     }

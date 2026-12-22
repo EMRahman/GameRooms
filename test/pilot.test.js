@@ -571,6 +571,30 @@ test('Nightfall lets latecomers watch, takes leavers back and starts without any
   assert.deepEqual([welcome.seat, welcome.view.me], [asleep, undefined], 'back in their own seat, to watch until the next deal');
 });
 
+test('A Nightfall round begun before a deploy still keeps a leaver\'s seat from latecomers', async () => {
+  const context = roomContext();
+  const sockets = [];
+  context.getWebSockets = () => sockets;
+  const room = new GameRoom(context, {});
+  const ids = Array.from({ length: 6 }, () => crypto.randomUUID());
+  await room.initialize(ids[0], 'nightfall', { theme: 'werewolf' });
+  const send = (ws, t, fields) => room.webSocketMessage(ws, JSON.stringify({ t, v: 1, ...fields }));
+  const players = ids.map(() => socket(sockets));
+  for (let seat = 0; seat < 5; seat++) await send(players[seat], 'hello', { clientId: ids[seat], name: `Name ${seat}` });
+  await send(players[0], 'start');
+  // Rounds saved by the earlier Worker have neither of these.
+  const { room: saved } = room;
+  delete saved.dealt;
+  delete saved.startedAt;
+  room.room = saved;
+  const leaver = saved.state.players.findLast(player => player.role !== 'killer' && player.seat).seat;
+  await send(players[leaver], 'leave');
+  await send(players[5], 'hello', { clientId: ids[5], name: 'Late' });
+  const { seat, view } = players[5].messages.find(msg => msg.t === 'welcome');
+  assert.deepEqual(view.players.filter(player => 'role' in player).map(player => player.seat), [leaver], 'only the card turned face up');
+  assert.deepEqual([seat, view.me], [5, undefined]);
+});
+
 test('relay games keep the 2,000-message allowance', async () => {
   const { messageLimit } = await import('../worker/protocol.js');
   assert.equal(messageLimit('dots_and_boxes'), 2000);
