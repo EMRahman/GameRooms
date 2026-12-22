@@ -37,7 +37,7 @@ const PROMPTS = {
   killer: 'Choose who to eliminate.',
   seer: 'Choose who to investigate.',
   doctor: 'Choose who to protect.',
-  citizen: 'Choose who you suspect. The count is read out in the morning, without names.',
+  citizen: 'Choose who you suspect. The morning shows how many people suspected each player, but not who chose them.',
 };
 
 export const isNight = view => ['reveal', 'night'].includes(view?.phase) && !view.over;
@@ -48,6 +48,19 @@ export function nightfallOutcome({ theme, over }) {
 // The same line goes on every phone, so a glance at a neighbour's screen gives nothing away.
 export function nightfallStatus({ phase, day }) {
   return { reveal: 'Meet your character', night: `Night ${day}`, day: `Morning ${day}`, vote: `Day ${day}: the vote`, verdict: `Day ${day}: the verdict` }[phase];
+}
+
+// Why a vote removed nobody, from the votes as they were counted.
+export function voteReason(votes, nameOf) {
+  const counts = new Map();
+  for (const target of Object.values(votes)) counts.set(target, (counts.get(target) ?? 0) + 1);
+  if (!counts.size) return 'No votes were cast.';
+  const most = Math.max(...counts.values());
+  const top = [...counts.keys()].filter(target => counts.get(target) === most);
+  if (top.length === 1) return '“Nobody” got the most votes.';
+  const names = top.filter(target => target !== NOBODY).sort((a, b) => a - b).map(nameOf);
+  if (top.includes(NOBODY)) names.push('“Nobody”');
+  return `Tied between ${listNames(names)}, ${most} vote${most === 1 ? '' : 's'} each.`;
 }
 
 function scene(theme) {
@@ -134,7 +147,12 @@ export function drawNightfall(container, first, submitMove) {
   const audience = el('p', 'nf-audience');
   const whispers = el('ol', 'nf-whispers');
   whispers.setAttribute('aria-live', 'polite');
+  const quickLabel = el('p', 'nf-quick-label');
+  quickLabel.id = 'nf-quick-label';
+  quickLabel.append(el('strong', '', 'Quick messages'), ' These only send a message. They don’t change your pick.');
   const quick = el('div', 'nf-quick');
+  quick.setAttribute('role', 'group');
+  quick.setAttribute('aria-labelledby', quickLabel.id);
   const quickButtons = QUICK.map(text => {
     const button = el('button', '', text);
     button.type = 'button';
@@ -154,7 +172,7 @@ export function drawNightfall(container, first, submitMove) {
     event.preventDefault();
     if (input.value.trim() && act('whisper', { text: input.value })) input.value = '';
   };
-  channel.append(channelTitle, audience, whispers, quick, form);
+  channel.append(channelTitle, audience, whispers, quickLabel, quick, form);
 
   const list = el('div', 'nf-list');
   list.setAttribute('role', 'group');
@@ -225,7 +243,7 @@ export function drawNightfall(container, first, submitMove) {
       }
     } else if (news?.kind === 'vote') {
       title = news.out === null ? 'The vote removed nobody' : `${nameOf(news.out)} ${words.voted}`;
-      text = news.out === null ? 'There was a tie, or “Nobody” came out on top.' : outRole(news.out).trim();
+      text = news.out === null ? voteReason(news.votes, nameOf) : outRole(news.out).trim();
     } else if (phase === 'reveal') {
       title = 'Who are you?';
       text = words.intro;
@@ -248,7 +266,7 @@ export function drawNightfall(container, first, submitMove) {
     peek.classList.toggle('nf-big', !open && ['reveal', 'night'].includes(phase));
     peek.textContent = open ? 'Hide my secrets' : !me?.alive ? 'Watch with roles visible'
       : phase === 'night' ? 'Shield your screen, then tap to choose'
-      : phase === 'reveal' ? 'Shield your screen, then tap to see your role' : 'Check my role';
+      : phase === 'reveal' ? 'Shield your screen, then tap to see your role' : 'Check my role and notes';
     secret.hidden = !open || !me || Boolean(over);
     if (!secret.hidden) {
       const [name, , emoji, description] = words.roles[me.role];
@@ -302,6 +320,7 @@ export function drawNightfall(container, first, submitMove) {
       if (player?.out) bits.push(player.out.how === 'left' ? 'left the game' : `out ${player.out.how === 'night' ? 'night' : 'day'} ${player.out.day}`);
       if (player?.alive && !over && !person(target)?.connected) bits.push('offline');
       if (open) {
+        if (player?.alive && me?.guarded === target) bits.push('protected last night');
         const pack = (view.pack ?? []).filter(mate => mate.pick === target && mate.seat !== args.seat);
         if (pack.length) bits.push(`${listNames(pack.map(mate => nameOf(mate.seat) + (mate.locked ? ' ✓' : '')))} chose this`);
       }
