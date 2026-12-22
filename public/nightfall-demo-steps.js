@@ -1,4 +1,4 @@
-import { applyNightfall, killerCount, makeNightfall, nightfallView } from './nightfall-rules.js';
+import { NOBODY, applyNightfall, killerCount, makeNightfall, nightfallView } from './nightfall-rules.js';
 import { THEMES } from './nightfall-board.js';
 
 // One scripted game, played through the real rules. If a rule changes so that a move here is
@@ -50,11 +50,31 @@ export function demoFrames(theme) {
     'All the phones look the same again. Every player will tap a name, whatever their role, so nobody can tell who is doing what.',
     { focus: SHOWN.map(seat => [seat, '.nf-peek']) });
 
+  act(FARID, 'whisper', { text: 'Lie low tomorrow' });
+  pick(AMINA, DEV);
+  pick(HUGO, GRACE);
+  pick(CHLOE, HUGO);
+  frame('The first night is quiet',
+    `Nobody is eliminated on the first night. The ${killers} meet${s} in a private box, which is sent to no other phone. Hugo can already investigate someone, and picks Grace. For Amina and Chloe a tap does nothing yet, but it keeps them from standing out.`,
+    { open: [AMINA, HUGO, CHLOE], focus: [[AMINA, '.nf-channel'], [HUGO, '.nf-list'], [CHLOE, '.nf-secret']] });
+
+  lockAll([AMINA, HUGO, CHLOE]);
+  for (const seat of [FARID, ELENA, GRACE]) choose(seat, DEV);
+  choose(DEV, AMINA);
+  act(DEV, 'next');
+  for (const seat of [HUGO, CHLOE, DEV, ELENA, FARID]) choose(seat, NOBODY);
+  choose(AMINA, GRACE);
+  choose(GRACE, AMINA);
+  frame('A first day with little to go on',
+    'Everyone wakes up, talks and votes. Most people aren’t ready to accuse anyone, so they choose “Nobody”, and nobody goes. From now on the nights are dangerous.',
+    { focus: SHOWN.map(seat => [seat, '.nf-report']) });
+
+  act(DEV, 'next');
   choose(AMINA, ELENA);
   choose(FARID, GRACE);
   act(FARID, 'whisper', { text: 'Too obvious' });
   frame(`The ${killers} choose${s} together`,
-    `Only the ${killers} get${s} this private box. Amina picked Elena, but Farid picked Grace. They have to agree before the night can end.`,
+    `It is night 2, and now someone will go. Amina picked Elena, but Farid picked Grace. They have to agree before the night can end.`,
     { open: [AMINA], focus: [[AMINA, '.nf-channel']] });
 
   act(AMINA, 'whisper', { text: 'Go with my pick' });
@@ -69,12 +89,12 @@ export function demoFrames(theme) {
   choose(GRACE, AMINA);
   pick(DEV, AMINA);
   frame('Everyone else is choosing too',
-    'Hugo investigates Amina. Chloe can protect anyone, and plays it safe with their own name. Dev has no night power, so Dev taps whoever looks suspicious.',
+    'Hugo investigates Amina. Chloe can protect anyone, and plays it safe with their own name. Dev has no night power, so Dev taps whoever looks suspicious. That changes nothing tonight, but the best instincts are named when the game is over.',
     { open: [HUGO, CHLOE, DEV], focus: [[HUGO, '.nf-list'], [CHLOE, '.nf-list'], [DEV, '.nf-list']] });
 
   act(DEV, 'lock');
   frame('Morning: Elena is out',
-    `Every phone shows who was eliminated and what they were. It also counts who the ${words.others} suspected in the night, without saying who suspected whom.`,
+    'Every phone shows who was eliminated and what they were, and nothing else about the night. One phone can read the story aloud, so nobody has to sit out as the narrator.',
     { focus: SHOWN.map(seat => [seat, '.nf-report']) });
 
   frame(`The ${lower('seer')} learns something`,
@@ -104,7 +124,7 @@ export function demoFrames(theme) {
   choose(GRACE, FARID);
   choose(DEV, FARID);
   pick(CHLOE, HUGO);
-  frame('Night 2: Chloe protects Hugo',
+  frame('Night 3: Chloe protects Hugo',
     `Farid goes after Hugo, and Chloe guesses right. Chloe’s own name is marked “protected last night”, so they couldn’t choose it again. Amina is out, but can keep watching with every role visible.`,
     { open: [AMINA, CHLOE], focus: [[CHLOE, '.nf-list'], [AMINA, '.nf-list']] });
 
@@ -117,7 +137,7 @@ export function demoFrames(theme) {
   for (const seat of [HUGO, CHLOE, DEV, GRACE]) choose(seat, FARID);
   choose(FARID, HUGO);
   frame(words.placeWins,
-    `Farid is voted out, so no ${killers} are left. If they had ever made up half of the players still in, they would have won instead. Now every role is revealed.`,
+    `Farid is voted out, so no ${killers} are left. If they had ever made up half of the players still in, they would have won instead. Now every role is revealed, and so is who had the best instincts in the night.`,
     { focus: SHOWN.map(seat => [seat, '.nf-report']) });
 
   return frames;

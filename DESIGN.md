@@ -417,23 +417,41 @@ online versions have no computer opponents, because those depend on timers that
 would keep a room from hibernating.
 
 **Nightfall (Werewolf or Mafia).** One rule set with two themes, for a group in the same
-room. Phases run `reveal → night → day → vote → verdict → night`. A view holds only the
-seat's own role; killers also see their pack and its live votes, and eliminated players
-see every role. Three choices protect secrets when phones sit side by side: every living
-player picks a name at night whatever their role, secrets stay covered until tapped, and
-the status line is the same on every phone. Night ends when all living players have
-locked in and the pack agrees. `players[].ready` stays set at night once a seat has
-locked in, even if it then picks again, because a re-pick after everyone has locked in
-would point to a killer in a split pack. It clears each phase, and for anyone whose
+room. Phases run `reveal → night → day → vote → verdict → night`. Nobody can be
+eliminated on the first night (`isQuietNight`), as in the original Mafia: the pack only
+meets, and the doctor's tap neither protects nor blocks a name for night 2. The seer's
+choice counts. With a first-night kill the killers won 18 of 21 simulated games of 7–10
+players, and without one 7 of 24. A view holds only the seat's own role; killers also see
+their pack and its live votes, and eliminated players see every role. Four choices
+protect secrets when phones sit side by side: every living player picks a name at night
+whatever their role, secrets stay covered until tapped, the night status line is the same
+on every phone, and the pack's channel sits below the names in a plain box, so every
+role's screen starts the same way. Night ends when all living players have locked in and
+the pack agrees. While it lasts, a view says only whether anyone is missing (`waiting`),
+never who or how many: a pack talks before it agrees, so in simulated games the last
+names left were the killers on nearly every night. A seat counts as in once it has locked
+in, even if it then picks again, because a re-pick after everyone has locked in would
+point to a killer in a split pack. It starts again each phase, and for anyone whose
 chosen player leaves. Only the seat's own `me.locked` and the pack's `pack[].locked`
-follow a re-pick. Day votes are public as they are made (`votes` in the view) and final
-once locked in; if the host closes the vote early, they count as they stand. There are
-no timers, so the host can move any phase on without waiting. While voting, living
-killers can also send each other `whisper` moves (one-tap phrases or up to 120
-characters). Whispers live in the round state, go only into living killers' night views,
-and are wiped when the night ends. The room chat reaches everyone, so `mayChat(state,
-seat)` closes it at night and makes it read-only for eliminated players until the game
-is over. Moves carry their `phase` and `day`, and stale ones are refused.
+follow a re-pick. In other phases `players[].ready` names who has locked in. Day votes
+are public as they are made (`votes` in the view) and final once locked in; if the host
+closes the vote early, they count as they stand. There are no timers, so the host can
+move any phase on without waiting. While voting, living killers can also send each other
+`whisper` moves (one-tap phrases or up to 120 characters). Whispers live in the round
+state, go only into living killers' night views, and are wiped when the night ends. The
+room chat reaches everyone, so `mayChat(state, seat)` closes it at night and makes it
+read-only for eliminated players until the game is over. Moves carry their `phase` and
+`day`, and stale ones are refused.
+
+As at a table with a narrator, the morning announces only who was taken and what they
+were. A citizen's night choice is a hunch that changes nothing. Hunches stay on the server
+until the game is over, when `hunches` names whoever was right most often. Any phone can
+read the announcements aloud (`nightfallNarration`, through the browser's own speech), so
+nobody has to sit out as narrator. It speaks only what every phone shows.
+
+A phase can change under a finger, so for half a second the board ignores a tap on the
+host's button, and a tap on the cover if the change has just covered open secrets. Without
+that, "Move on without waiting" became "Open the vote", and "Hide my secrets" opened them.
 
 At night the Healer's or Doctor's own view carries `me.guarded`, the player they
 protected last night, so the list can say why that name is blocked. It is drawn only
@@ -446,10 +464,15 @@ says why, worked out from `report.votes`: a tie, a win for "Nobody", or no votes
 real rules (`nightfall-demo-steps.js`) and draws four real boards, inert, so it needs no
 room or server. A test builds every step, so a rule change that breaks the script is caught.
 
-Games that register `depart(state, seat)` (only Nightfall so far) carry on when a
-player leaves: `leave` and `vacate` take that player out of the round instead of ending
-the game or offering the seat, `state` then carries the new `roundSeats`, and only the
-host may send `end`. `minSeats` in `protocol.js` sets the players needed to start.
+Games that register `depart(state, seat)` (only Nightfall so far) carry on when a player
+leaves: `leave` and `vacate` take that player out of the round instead of ending the game
+or offering the seat, `state` then carries the new `roundSeats`, and only the host may
+send `end`. The room keeps the seats dealt into the round in `dealt`. A latecomer, or a
+leaver coming back, gets a seat outside that list with a view that has no `me`, and
+watches. `start` and `rematch` deal in every connected seat, so one friend with a closed
+page does not hold up the next game. `welcome` carries `startedAt`, so a party game's
+chat can start empty each game: talk about who was out last time misled people.
+`minSeats` in `protocol.js` sets the players needed to start.
 
 Because games already separate pure deterministic rules from rendering in phases
 1-2, step 1 requires no transport rewrite.

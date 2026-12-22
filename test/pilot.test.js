@@ -515,6 +515,62 @@ test('Nightfall needs four players, keeps roles private and carries on when some
   assert.equal(room.room.phase, 'lobby');
 });
 
+test('Nightfall lets latecomers watch, takes leavers back and starts without anyone offline', async () => {
+  const context = roomContext();
+  const sockets = [];
+  context.getWebSockets = () => sockets;
+  const room = new GameRoom(context, {});
+  const ids = Array.from({ length: 7 }, () => crypto.randomUUID());
+  await room.initialize(ids[0], 'nightfall', { theme: 'werewolf' });
+  const send = (ws, t, fields) => room.webSocketMessage(ws, JSON.stringify({ t, v: 1, ...fields }));
+  const enter = async (index, name) => {
+    const ws = socket(sockets);
+    await send(ws, 'hello', { clientId: ids[index], name });
+    return ws;
+  };
+  const players = [];
+  for (let index = 0; index < 5; index++) players.push(await enter(index, `Name ${index}`));
+  await send(players[0], 'start');
+  const next = async () => {
+    const { phase, day } = room.room.state;
+    await send(players[0], 'move', { round: room.room.round, seq: 1, data: { action: 'next', phase, day } });
+  };
+  await next();
+
+  // One player leaves. A newcomer must not be given that seat, which would show them every role.
+  const leaver = room.room.state.players.findLast(player => player.role !== 'killer').seat;
+  if (leaver === 0) players[0] = players.splice(1, 1, players[0])[0];
+  await send(players.find(ws => ws.deserializeAttachment().seat === leaver), 'leave');
+  const late = await enter(5, 'Late');
+  const { seat, view } = late.messages.find(msg => msg.t === 'welcome');
+  assert.equal(seat, 5);
+  assert.equal(view.me, undefined);
+  assert.deepEqual(view.players.filter(player => 'role' in player).map(player => player.seat), [leaver], 'only the card turned face up');
+  assert.deepEqual(room.room.roundSeats.includes(5), false, 'not part of this round');
+  // The one who left may come back to watch, in a seat of their own.
+  const back = await enter(leaver, 'Back');
+  assert.equal(back.messages.find(msg => msg.t === 'welcome').seat, 6);
+
+  // The next round deals in everyone who is here, and nobody who is not.
+  const { endNightfall } = await import('../public/nightfall-rules.js');
+  const { room: saved } = room;
+  endNightfall(saved.state);
+  room.room = saved;
+  const asleep = [0, 1, 2, 3, 4].find(index => index !== leaver && index !== saved.hostSeat);
+  players.find(ws => ws.deserializeAttachment().seat === asleep).close();
+  const host = sockets.find(ws => ws.readyState === WebSocket.OPEN && ws.deserializeAttachment()?.seat === saved.hostSeat);
+  await send(host, 'chat', { text: 'Sorry about that' });
+  await new Promise(resolve => setTimeout(resolve, 5));
+  await send(host, 'rematch');
+  assert.equal(room.room.round, 2);
+  assert.deepEqual(room.room.roundSeats, [0, 1, 2, 3, 4, 5, 6].filter(index => index !== leaver && index !== asleep));
+  assert.ok(late.messages.at(-1).view.me.role);
+  const awake = await enter(asleep, 'Awake');
+  const welcome = awake.messages.find(msg => msg.t === 'welcome');
+  assert.ok(welcome.chat.at(-1).ts < welcome.startedAt, 'talk from the last game can be told apart');
+  assert.deepEqual([welcome.seat, welcome.view.me], [asleep, undefined], 'back in their own seat, to watch until the next deal');
+});
+
 test('relay games keep the 2,000-message allowance', async () => {
   const { messageLimit } = await import('../worker/protocol.js');
   assert.equal(messageLimit('dots_and_boxes'), 2000);
