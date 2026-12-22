@@ -163,11 +163,12 @@ export function drawNightfall(container, first, submitMove) {
     const button = el('button', 'nf-row');
     button.type = 'button';
     const name = el('span', 'nf-name');
+    const count = el('span', 'nf-count');
     const note = el('small');
-    button.append(name, note);
+    button.append(name, count, note);
     button.onclick = () => act('pick', { target });
     list.append(button);
-    return { target, button, name, note };
+    return { target, button, name, count, note };
   };
   const rows = first.players.map(player => makeRow(player.seat));
   const nobody = makeRow(NOBODY);
@@ -181,7 +182,9 @@ export function drawNightfall(container, first, submitMove) {
   next.onclick = () => {
     // Held from before the question, so a phase that moves on meanwhile makes this a stale, refused move.
     const { phase, day } = args.view;
-    if (phase !== 'day' && phase !== 'verdict' && !window.confirm('Move on without waiting? Anyone who has not locked in is skipped.')) return;
+    if (phase !== 'day' && phase !== 'verdict' && !window.confirm(phase === 'vote'
+      ? 'Close the vote now? Votes count as they stand.'
+      : 'Move on without waiting? Anyone who has not locked in is skipped.')) return;
     submitMove({ action: 'next', phase, day });
   };
   const cast = el('p', 'nf-cast');
@@ -231,7 +234,7 @@ export function drawNightfall(container, first, submitMove) {
       text = 'Everyone makes a secret choice, so tapping gives nobody away.';
     } else if (phase === 'vote') {
       title = 'Who should go?';
-      text = 'Votes are shown once everyone has locked in. A tie removes nobody.';
+      text = 'Keep talking. Votes show here as people tap, and you can change yours until you lock it in. A tie removes nobody.';
     }
     if (over) {
       text = `${title ? `${title}. ` : ''}${text}`;
@@ -281,10 +284,16 @@ export function drawNightfall(container, first, submitMove) {
     } else if (phase !== 'night') input.value = '';
 
     list.hidden = phase === 'night' && !open && !over;
-    const votesFor = target => news?.kind !== 'vote' ? [] : Object.entries(news.votes).filter(([, choice]) => choice === target).map(([voter]) => nameOf(Number(voter)));
+    // During the vote this is the live count, with a tick by each vote that is locked in.
+    const ballots = view.votes ?? (news?.kind === 'vote' ? news.votes : {});
+    const votesFor = target => Object.entries(ballots).filter(([, choice]) => choice === target).map(([key]) => {
+      const voter = Number(key);
+      const locked = view.votes && view.players.find(player => player.seat === voter)?.ready;
+      return (voter === args.seat ? 'you' : nameOf(voter)) + (locked ? '\u00a0✓' : '');
+    });
     for (const row of [...rows, nobody]) {
       const player = view.players.find(item => item.seat === row.target);
-      const { target, button, name, note } = row;
+      const { target, button, name, count, note } = row;
       const votes = votesFor(target);
       if (!player) button.hidden = !(phase === 'vote' && playing) && !votes.length;
       setText(name, player ? nameOf(target) + (target === args.seat ? ' (you)' : '') : 'Nobody');
@@ -296,7 +305,8 @@ export function drawNightfall(container, first, submitMove) {
         const pack = (view.pack ?? []).filter(mate => mate.pick === target && mate.seat !== args.seat);
         if (pack.length) bits.push(`${listNames(pack.map(mate => nameOf(mate.seat) + (mate.locked ? ' ✓' : '')))} chose this`);
       }
-      if (votes.length) bits.push(`${votes.length} vote${votes.length === 1 ? '' : 's'}: ${votes.join(', ')}`);
+      setText(count, votes.length ? `${votes.length} vote${votes.length === 1 ? '' : 's'}` : '');
+      if (votes.length) bits.push(`from ${votes.join(', ')}`);
       setText(note, bits.join(' · '));
       button.classList.toggle('nf-out', Boolean(player && !player.alive));
       const can = Boolean(choosing && me.targets.includes(target));
@@ -321,7 +331,7 @@ export function drawNightfall(container, first, submitMove) {
     next.hidden = !host || Boolean(over);
     next.disabled = !allowed;
     next.classList.toggle('primary', !timed);
-    next.textContent = timed ? 'Move on without waiting' : phase === 'day' ? 'Open the vote' : 'Begin the next night';
+    next.textContent = phase === 'vote' ? 'Close the vote now' : timed ? 'Move on without waiting' : phase === 'day' ? 'Open the vote' : 'Begin the next night';
     setText(cast, `In this game: ${Object.keys(words.roles).filter(key => view.roles[key])
       .map(key => `${view.roles[key]} ${words.roles[key][view.roles[key] === 1 ? 0 : 1]}`).join(' · ')}`);
   }

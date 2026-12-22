@@ -70,6 +70,8 @@ function checkWin(state) {
 // Whom a player may choose in this phase.
 export function mayPick(state, player, target) {
   if (!player?.alive) return false;
+  // A day vote is final once locked in. Night choices can still change, so a split pack can agree.
+  if (state.phase === 'vote' && state.locked.includes(player.seat)) return false;
   if (state.phase === 'vote' && target === NOBODY) return true;
   const other = find(state, target);
   if (!other?.alive) return false;
@@ -80,11 +82,12 @@ export function mayPick(state, player, target) {
   return other !== player;
 }
 
-// Only locked choices count. Returns [[target, votes], ...], most votes first.
+// Night choices count once locked in. Day votes are public as they are made, so they count as they
+// stand if the host closes the vote early. Returns [[target, votes], ...], most votes first.
 function tally(state, voters) {
   const counts = new Map();
   for (const { seat } of voters) {
-    if (state.locked.includes(seat)) counts.set(state.picks[seat], (counts.get(state.picks[seat]) ?? 0) + 1);
+    if (state.phase === 'vote' ? state.picks[seat] !== undefined : state.locked.includes(seat)) counts.set(state.picks[seat], (counts.get(state.picks[seat]) ?? 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1]);
 }
@@ -116,7 +119,7 @@ function resolveNight(state) {
 function resolveVote(state) {
   const [first, second] = tally(state, living(state));
   const out = first && first[0] !== NOBODY && first[1] !== second?.[1] ? first[0] : null;
-  const votes = Object.fromEntries(state.locked.map(seat => [seat, state.picks[seat]]));
+  const votes = { ...state.picks };
   if (out !== null) eliminate(state, out, 'vote');
   enter(state, 'verdict');
   state.report = { kind: 'vote', out, votes };
@@ -215,6 +218,8 @@ export function nightfallView(state, seat) {
       targets: [...state.players.map(player => player.seat), NOBODY].filter(target => mayPick(state, me, target)),
     },
   };
+  // The day vote is open: every phone sees who is voting for whom as it happens.
+  if (state.phase === 'vote') view.votes = { ...state.picks };
   if (me?.role === 'seer') view.me.checks = state.checks;
   if (inPack && me.alive && state.phase === 'night') {
     const pack = killers(state);
