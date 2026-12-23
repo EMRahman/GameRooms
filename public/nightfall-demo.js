@@ -53,10 +53,9 @@ function setTheme(id) {
     `There is ${first.count} ${words.roles.killer[0]} with ${range(first)} players, ${rest.map(group => `${group.count} with ${range(group)}`).join(', ')}. There is always one ${words.roles.seer[0]} and one ${words.roles.doctor[0]}.`,
     'Secrets cover themselves whenever the phase changes or you leave the page. Tap to look again.',
     'The host opens each vote and starts each night, and can move the game on if someone is slow. The host plays too.',
-    'Playing apart? Use the room chat by day. It closes at night, and anyone who is out can read but not write.',
     'If you leave you are out, and the game carries on without you. Anyone who arrives late can watch, and is dealt into the next game.',
-    'Want a narrator? Tap “Read the story aloud” on one phone.',
-    'All in one room? Choose “Eyes closed” when you set up, and the host’s phone calls each role in turn at night, as at a table.',
+    'Play in one room, and turn up the host’s volume: that phone is the narrator, and calls each role in turn at night. Another phone can take over with “Read the story aloud”.',
+    id === 'mafia' ? 'The Mafia only meets on the first night. Nobody is eliminated until the second.' : 'The werewolves strike from the first night.',
   ].map(text => el('li', '', text)));
   show(step);
 }
@@ -73,7 +72,7 @@ function show(index, moved = false) {
   $('next').textContent = step === frames.length - 1 ? 'Start again' : 'Next';
   phones.forEach(({ seat, phone, board, draw }, at) => {
     const view = frame.views[at];
-    draw(view, false, [], true, { seat, host: seat === HOST, hostSeat: HOST, people });
+    draw(view, false, [], true, { seat, host: seat === HOST, hostSeat: HOST, people, mute: true });
     const peek = board.querySelector('.nf-peek');
     if (!peek.hidden && (peek.getAttribute('aria-expanded') === 'true') !== frame.open.includes(seat)) peek.click();
     phone.classList.toggle('is-out', !view.me.alive);

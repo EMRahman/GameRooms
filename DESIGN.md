@@ -416,50 +416,44 @@ for the same message limit. The
 online versions have no computer opponents, because those depend on timers that
 would keep a room from hibernating.
 
-**Nightfall (Werewolf or Mafia).** One rule set with two themes, for a group in the same
-room. Phases run `reveal → night → day → vote → verdict → night`. Nobody can be
-eliminated on the first night (`isQuietNight`), as in the original Mafia: the pack only
-meets, and the doctor's tap neither protects nor blocks a name for night 2. The seer's
-choice counts. With a first-night kill the killers won 18 of 21 simulated games of 7–10
-players, and without one 7 of 24. A view holds only the seat's own role; killers also see
-their pack and its live votes, and eliminated players see every role. Four choices
-protect secrets when phones sit side by side: every living player picks a name at night
-whatever their role, secrets stay covered until tapped, the night status line is the same
-on every phone, and the pack's channel sits below the names in a plain box, so every
-role's screen starts the same way. Night ends when all living players have locked in and
-the pack agrees. While it lasts, a view says only whether anyone is missing (`waiting`),
-never who or how many: a pack talks before it agrees, so in simulated games the last
-names left were the killers on nearly every night. A seat counts as in once it has locked
-in, even if it then picks again, because a re-pick after everyone has locked in would
-point to a killer in a split pack. It starts again each phase, and for anyone whose
+**Nightfall (Werewolf or Mafia).** For a group in the same room, played as at a table.
+Phases run `reveal → night → day → vote → verdict → night`. Everyone closes their eyes at
+night and a phone is the narrator. The night runs in turns named by `turn`: killers, seer,
+then doctor. Only that role can pick and lock, the pack's view is sent only during its own
+turn, and the host's `next` skips one turn. A role that is out is skipped, which tells
+nobody anything because its role was announced when it went. `picks` and `locked` carry
+across the turns, so the night is settled once, after the last. Citizens do nothing at
+night. If someone the pack chose leaves afterwards, the pack is woken again.
+
+The two themes share one rule set except for the first night (`isQuietNight`). In Werewolf
+the pack strikes at once, as in Andrew Plotkin's rules. In Mafia the family only meets, as
+in Dmitry Davidoff's original: it taps no name, only Done, and the doctor is not called.
+The first-night kill favours the killers. Before the themes differed, they won 18 of 21
+simulated games of 7–10 players with it, and 7 of 24 without.
+
+A view holds only the seat's own role; killers also see their pack and its live votes, and
+eliminated players see every role. Secrets stay covered until tapped, and the night status
+line is the same on every phone. The pack's turn ends when its living members have locked
+in and agree. While it lasts, a view says only whether anyone is missing (`waiting`),
+never who or how many, because the names left would be killers. A seat counts as in once
+it has locked in, even if it then picks again, because a re-pick after everyone has
+locked in would point to a split pack. It starts again each phase, and for anyone whose
 chosen player leaves. Only the seat's own `me.locked` and the pack's `pack[].locked`
 follow a re-pick. In other phases `players[].ready` names who has locked in. Day votes
 are public as they are made (`votes` in the view) and final once locked in; if the host
 closes the vote early, they count as they stand. There are no timers, so the host can
-move any phase on without waiting. While voting, living killers can also send each other
-`whisper` moves (one-tap phrases or up to 120 characters). Whispers live in the round
+move any phase on without waiting. During their turn, living killers can also send each
+other `whisper` moves (one-tap phrases or up to 120 characters). Whispers live in the round
 state, go only into living killers' night views, and are wiped when the night ends. The
 room chat reaches everyone, so `mayChat(state, seat)` closes it at night and makes it
-read-only for eliminated players until the game is over. Moves carry their `phase` and
-`day`, and stale ones are refused.
+read-only for eliminated players until the game is over. Moves carry their `phase`, `day`
+and `turn`, and stale ones are refused, so a late tap cannot skip the next role.
 
-As at a table with a narrator, the morning announces only who was taken and what they
-were. A citizen's night choice is a hunch that changes nothing. Hunches stay on the server
-until the game is over, when `hunches` names whoever was right most often. Any phone can
-read the announcements aloud (`nightfallNarration`, through the browser's own speech), so
-nobody has to sit out as narrator. It speaks only what every phone shows.
-
-A room can instead be made with `eyes: 'closed'`, for one room only. The night then runs
-in turns named by `turn`: killers, seer, then doctor (not on the first night). Only that
-role can pick and lock, the pack's view is sent only during its own turn, and `next` skips
-one turn. A role that is out is skipped, which tells nobody anything because its role was
-announced when it went. `picks` and `locked` carry across the turns, so the night is
-settled once, as in the open game. Citizens do nothing, so there are no hunches. On the
-quiet night the pack taps no name, only Done. The calls are
-`nightfallNarration`, read by the host's phone unless it is turned off (any phone can turn
-it on), with a pause between closing one role's eyes and waking the next; vibration was ruled out because iPhone browsers do not support it and a
-buzz gives away whose phone it is. Moves carry `turn` too, so a late tap cannot skip the
-next role. If someone the pack chose leaves afterwards, the pack is woken again.
+The calls are `nightfallNarration`, spoken through the browser's own speech. The host's
+phone reads unless it is turned off, and any phone can turn it on. It speaks only what
+every phone shows, and pauses between closing one role's eyes and waking the next. The
+morning announces only who was taken and what they were. Vibration was ruled out because
+iPhone browsers do not support it and a buzz gives away whose phone it is.
 
 A phase can change under a finger, so for half a second the board ignores a tap on the
 host's button, and a tap on the cover if the change has just covered open secrets. Without

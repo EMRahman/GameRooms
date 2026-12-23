@@ -2,12 +2,11 @@
 // each phone only ever receives nightfallView() for its own seat.
 //
 // Phases: reveal -> night -> day -> vote -> verdict -> night ... until one side has won.
-// With eyes closed, for a group in one room, the night is taken in turns and `turn` names the role acting.
+// Everyone closes their eyes at night, and `turn` names the one role that is awake.
 // Role names here are neutral. The board gives them their Werewolf or Mafia names.
 
 export const THEME_IDS = ['werewolf', 'mafia'];
 export const DEFAULT_THEME = 'werewolf';
-export const EYES = ['open', 'closed'];
 const NIGHT_TURNS = ['killer', 'seer', 'doctor'];
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 16;
@@ -29,7 +28,7 @@ function shuffle(items) {
   return items;
 }
 
-export function makeNightfall(seats, { theme = DEFAULT_THEME, eyes } = {}, names = []) {
+export function makeNightfall(seats, { theme = DEFAULT_THEME } = {}, names = []) {
   const roles = shuffle(seats.map((_, index) => {
     const killers = killerCount(seats.length);
     return index < killers ? 'killer' : index === killers ? 'seer' : index === killers + 1 ? 'doctor' : 'citizen';
@@ -38,14 +37,13 @@ export function makeNightfall(seats, { theme = DEFAULT_THEME, eyes } = {}, names
     theme, phase: 'reveal', day: 0,
     players: seats.map((seat, index) => ({ seat, name: names[index] ?? `Player ${seat + 1}`, role: roles[index], alive: true, out: null })),
     picks: {}, locked: [], settled: [], whispers: [],
-    guarded: null, checks: [], hunches: [], report: null, over: null,
-    ...(eyes === 'closed' ? { eyesClosed: true } : {}),
+    guarded: null, checks: [], report: null, over: null,
   };
 }
 
-// Nobody is eliminated on the first night, as in the original Mafia: the pack only meets. Everyone still taps
-// a name, so that no screen stands out, but only the seer's choice does anything. Takes a state or a view.
-export const isQuietNight = ({ phase, day }) => phase === 'night' && day === 1;
+// The two games open differently. In the original Mafia the first night is only for the family to meet, and
+// nobody goes. In Werewolf the pack strikes from the first night. Takes a state or a view, by night or on the day after.
+export const isQuietNight = ({ theme, day }) => theme === 'mafia' && day === 1;
 
 const find = (state, seat) => state.players.find(player => player.seat === seat);
 const living = state => state.players.filter(player => player.alive);
@@ -68,12 +66,12 @@ function enter(state, phase) {
   if (phase === 'night') {
     state.day++;
     state.report = null;
-    if (state.eyesClosed) state.turn = turnAfter(state);
+    state.turn = turnAfter(state);
   }
 }
 
 // The next role to wake, if any. A role that is out was named when it went, so skipping it gives nothing away.
-// The doctor has nothing to do on the first night.
+// The doctor has nothing to do on a quiet night.
 function turnAfter(state, turn) {
   return NIGHT_TURNS.slice(NIGHT_TURNS.indexOf(turn) + 1).find(role => !(role === 'doctor' && isQuietNight(state)) &&
     living(state).some(player => player.role === role && !state.locked.includes(player.seat)));
@@ -81,7 +79,7 @@ function turnAfter(state, turn) {
 
 // Whose choice the game is waiting on: everyone living, or only the role whose turn it is.
 const due = state => living(state).filter(player => !state.turn || player.role === state.turn);
-// On a quiet night with eyes closed the pack only looks at each other, so there is nobody to tap.
+// On a quiet night the pack only looks at each other, so there is nobody to tap.
 const onlyMeeting = (state, player) => state.turn === 'killer' && player.role === 'killer' && isQuietNight(state);
 
 function eliminate(state, seat, how) {
@@ -107,7 +105,7 @@ export function mayPick(state, player, target) {
   if (!other?.alive) return false;
   if (state.phase === 'vote') return other !== player;
   if (state.phase !== 'night') return false;
-  if ((state.turn && player.role !== state.turn) || onlyMeeting(state, player)) return false;
+  if (player.role !== state.turn || onlyMeeting(state, player)) return false;
   if (player.role === 'killer') return other.role !== 'killer';
   if (player.role === 'doctor') return target !== state.guarded;
   return other !== player;
@@ -139,16 +137,11 @@ function resolveNight(state) {
   const guarded = quiet ? null : choice('doctor');
   const checked = choice('seer');
   if (checked !== null) state.checks.push({ day: state.day, seat: checked, killer: find(state, checked).role === 'killer' });
-  // Citizens have no power, so their choice is a hunch. It stays secret until the game is over.
-  for (const { seat, role } of alive) {
-    if (role === 'citizen' && state.locked.includes(seat)) (state.hunches ??= []).push({ seat, right: find(state, state.picks[seat]).role === 'killer' });
-  }
   const out = target !== null && target !== guarded ? target : null;
   if (out !== null) eliminate(state, out, 'night');
   state.guarded = guarded;
   enter(state, 'day');
-  // Always empty now. A page loaded before hunches became secret still reads this list each morning.
-  state.report = { kind: 'night', out, suspicions: [] };
+  state.report = { kind: 'night', out };
   checkWin(state);
 }
 
@@ -177,7 +170,7 @@ function advance(state) {
 function advanceIfReady(state) {
   if (!['reveal', 'night', 'vote'].includes(state.phase)) return;
   if (!due(state).every(({ seat }) => state.locked.includes(seat))) return;
-  if (state.phase === 'night' && (!state.turn || state.turn === 'killer') && !isQuietNight(state) && !packAgrees(state)) return;
+  if (state.phase === 'night' && state.turn === 'killer' && !isQuietNight(state) && !packAgrees(state)) return;
   advance(state);
 }
 
@@ -200,14 +193,14 @@ export function applyNightfall(state, seat, move, { host = false } = {}) {
   // Private messages between living killers while they vote. They are wiped when the night ends.
   if (move.action === 'whisper') {
     const text = typeof move.text === 'string' ? move.text.trim() : '';
-    if (state.phase !== 'night' || player.role !== 'killer' || killers(state).length < 2 ||
+    if (state.phase !== 'night' || state.turn !== 'killer' || player.role !== 'killer' || killers(state).length < 2 ||
         !text || text.length > WHISPER_LENGTH) return false;
     state.whispers = [...(state.whispers ?? []), { seat, text }].slice(-WHISPERS_KEPT);
     return true;
   }
   if (move.action === 'lock') {
     if (!['reveal', 'night', 'vote'].includes(state.phase) || state.locked.includes(seat)) return false;
-    if (state.turn && player.role !== state.turn) return false;
+    if (state.phase === 'night' && player.role !== state.turn) return false;
     if (state.phase !== 'reveal' && state.picks[seat] === undefined && !onlyMeeting(state, player)) return false;
     state.settled = [...new Set([...settled(state), seat])];
     state.locked.push(seat);
@@ -258,7 +251,7 @@ export function nightfallView(state, seat) {
     theme: state.theme, phase: state.phase, day: state.day, report: state.report, over: state.over, roles,
     waiting: due(state).some(player => !settled(state).includes(player.seat)),
     // Whose turn it is was called out loud, so every phone may know it.
-    ...(state.eyesClosed ? { eyesClosed: true, turn: state.turn, after: state.after } : {}),
+    turn: state.turn, after: state.after,
     players: state.players.map(player => ({
       seat: player.seat, name: player.name, alive: player.alive, out: player.out,
       ...(night ? {} : { ready: settled(state).includes(player.seat) }),
@@ -269,13 +262,12 @@ export function nightfallView(state, seat) {
       targets: [...state.players.map(player => player.seat), NOBODY].filter(target => mayPick(state, me, target)),
     },
   };
-  if (state.over) view.hunches = state.hunches ?? [];
   // The day vote is open: every phone sees who is voting for whom as it happens.
   if (state.phase === 'vote') view.votes = { ...state.picks };
   if (me?.role === 'seer') view.me.checks = state.checks;
   // Only whom they chose last night, which they know already. Never whether it saved anyone.
   if (me?.role === 'doctor' && me.alive && state.phase === 'night') view.me.guarded = state.guarded;
-  if (inPack && me.alive && state.phase === 'night' && (!state.turn || state.turn === 'killer')) {
+  if (inPack && me.alive && state.phase === 'night' && state.turn === 'killer') {
     const pack = killers(state);
     const quiet = isQuietNight(state);
     view.pack = pack.map(player => ({ seat: player.seat, pick: quiet ? null : state.picks[player.seat] ?? null, locked: state.locked.includes(player.seat) }));

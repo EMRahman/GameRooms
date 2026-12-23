@@ -9,6 +9,7 @@ test('the Nightfall demonstration plays through the real rules in both stories',
   for (const theme of ['werewolf', 'mafia']) {
     const frames = demoFrames(theme);
     assert.equal(frames[0].phase, 'reveal');
+    assert.equal(frames.some(frame => frame.title === 'The first night is quiet'), theme === 'mafia');
     assert.equal(frames.at(-1).over.team, 'citizens');
     for (const { title, text, views } of frames) {
       assert.ok(title && text && !/undefined|null/.test(title + text), title);
@@ -17,7 +18,7 @@ test('the Nightfall demonstration plays through the real rules in both stories',
     }
     const saved = frames.find(frame => frame.title === 'Nobody is eliminated');
     assert.equal(saved.views[0].report.out, null);
-    const [doctor] = frames.find(frame => frame.title.startsWith('Night 3')).views.filter(view => view.me.role === 'doctor');
+    const [doctor] = frames.find(frame => frame.title === 'Chloe protects Hugo').views.filter(view => view.me.role === 'doctor');
     assert.equal(doctor.players[doctor.me.guarded].name, 'Chloe', 'the blocked name is marked');
   }
 });

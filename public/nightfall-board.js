@@ -1,6 +1,6 @@
 import { NOBODY, WHISPER_LENGTH, isQuietNight } from './nightfall-rules.js';
 
-// Everything that differs between Werewolf and Mafia is wording and scenery. The rules are the same.
+// Werewolf and Mafia differ in wording and scenery, and in whether anyone goes on the first night (isQuietNight).
 export const THEMES = {
   werewolf: {
     title: 'Werewolf',
@@ -9,9 +9,9 @@ export const THEMES = {
     taken: 'was taken in the night', voted: 'was sent away by the village', quiet: 'The village wakes to find everyone safe.',
     intro: 'Werewolves hide among the villagers. Look at your card in secret.',
     roles: {
-      killer: ['Werewolf', 'Werewolves', '🐺', 'Every night after the first, agree with your pack on someone to eliminate. By day, act like a villager.'],
+      killer: ['Werewolf', 'Werewolves', '🐺', 'Each night, agree with your pack on someone to eliminate. By day, act like a villager.'],
       seer: ['Seer', 'Seers', '🔮', 'Each night, look into one player’s heart and learn whether they are a werewolf.'],
-      doctor: ['Healer', 'Healers', '🌿', 'Every night after the first, protect one player, yourself included. You can’t protect the same person two nights running.'],
+      doctor: ['Healer', 'Healers', '🌿', 'Each night, protect one player, yourself included. You can’t protect the same person two nights running.'],
       citizen: ['Villager', 'Villagers', '🏡', 'You have no night power. Watch, listen, and vote the werewolves out.'],
     },
   },
@@ -32,17 +32,16 @@ export const THEMES = {
 
 // One tap beats typing when someone is sitting beside you.
 const QUICK = ['Go with my pick', 'I’ll go with yours', 'Too obvious', 'Someone else?', 'Lie low tomorrow'];
-// On the first night the pack has nobody to choose yet, only a day to plan.
+// On a quiet night the pack has nobody to choose yet, only a day to plan.
 const QUICK_FIRST = ['Glad it’s you', 'Lie low tomorrow', 'Don’t defend me', 'Let’s vote apart'];
 
 const PROMPTS = {
   killer: 'Choose who to eliminate.',
   seer: 'Choose who to investigate.',
   doctor: 'Choose who to protect.',
-  citizen: 'Choose who you suspect. It stays secret, and does nothing tonight. When the game is over, everyone hears who had the best instincts.',
 };
 
-// With eyes closed the pack meets on the first night by looking around the table, and taps nothing.
+// On a quiet night the pack meets by looking around the table, and taps nothing.
 const MEETING = 'Nobody is eliminated on the first night. Look for your pack, then tap Done and close your eyes.';
 const MEETING_ALONE = 'Nobody is eliminated on the first night. Tap Done and close your eyes.';
 
@@ -51,12 +50,6 @@ function turnName({ theme, roles }, turn) {
   return THEMES[theme].roles[turn][roles[turn] > 1 ? 1 : 0];
 }
 const closeEyes = view => view.after ? `${turnName(view, view.after)}, close your eyes.` : '';
-
-// Only the seer's choice counts on the first night. The others tap a name so that no screen stands out.
-const FIRST_PROMPTS = {
-  killer: 'Nobody is eliminated on the first night. Tap any name so you look as busy as everyone else. It does nothing.',
-  doctor: 'Nobody needs protecting on the first night. Tap any name so you look as busy as everyone else. It does nothing.',
-};
 
 export const isNight = view => ['reveal', 'night'].includes(view?.phase) && !view.over;
 export function nightfallOutcome({ theme, over }) {
@@ -81,16 +74,6 @@ export function voteReason(votes, nameOf) {
   return `Tied between ${listNames(names)}, ${most} vote${most === 1 ? '' : 's'} each.`;
 }
 
-// Whose night-time hunches were right most often. Told only once the game is over.
-export function bestHunches({ theme, hunches = [] }, nameOf) {
-  const right = new Map();
-  for (const hunch of hunches) if (hunch.right) right.set(hunch.seat, (right.get(hunch.seat) ?? 0) + 1);
-  const most = Math.max(0, ...right.values());
-  if (!most) return '';
-  const best = [...right.keys()].filter(seat => right.get(seat) === most).map(nameOf);
-  return `Best instincts: ${listNames(best)}, who suspected ${THEMES[theme].killerTag === 'Mafia' ? 'the Mafia' : 'a werewolf'} on ${most} night${most === 1 ? '' : 's'}.`;
-}
-
 // What every phone announces in this phase: the same words for all, and nothing that is secret.
 export function nightfallNews(view, nameOf) {
   const { phase, over } = view;
@@ -103,7 +86,7 @@ export function nightfallNews(view, nameOf) {
   };
   let title = '', text = '';
   if (news?.kind === 'night') {
-    const first = view.day === 1;
+    const first = isQuietNight(view);
     title = news.out !== null ? `${nameOf(news.out)} ${words.taken}` : first ? 'A quiet first night' : 'Nobody was eliminated';
     text = news.out !== null ? outRole(news.out) : first ? 'Nobody can be eliminated on the first night. The danger starts tonight.' : words.quiet;
   } else if (news?.kind === 'vote') {
@@ -114,15 +97,14 @@ export function nightfallNews(view, nameOf) {
     text = words.intro;
   } else if (phase === 'night') {
     title = view.turn ? `${turnName(view, view.turn)}, open your eyes` : `The ${words.place} sleeps`;
-    text = view.eyesClosed ? 'Everyone else keeps their eyes closed, and not a word until morning.'
-      : 'Eyes on your own phone, and not a word until morning. Everyone makes a secret choice, so tapping gives nobody away.';
+    text = 'Everyone else keeps their eyes closed, and not a word until morning.';
     if (isQuietNight(view)) text += ' Nobody is eliminated on the first night.';
   } else if (phase === 'vote') {
     title = 'Who should go?';
     text = 'Keep talking. Votes show here as people tap, and you can change yours until you lock it in (✓). Whoever has the most votes goes. A tie removes nobody.';
   }
   if (over) {
-    text = [title && `${title}.`, text, bestHunches(view, nameOf)].filter(Boolean).join(' ');
+    text = [title && `${title}.`, text].filter(Boolean).join(' ');
     title = nightfallOutcome(view);
   }
   return { title, text };
@@ -133,7 +115,7 @@ export function nightfallNarration(view, nameOf) {
   const words = THEMES[view.theme];
   const { title, text } = nightfallNews(view, nameOf);
   // Everyone wakes after the last night turn, or when the game ends in the middle of one.
-  const wake = view.eyesClosed && (view.phase === 'day' || (view.over && view.phase === 'night'))
+  const wake = view.phase === 'day' || (view.over && view.phase === 'night')
     ? `${closeEyes(view)}\nEveryone, open your eyes. `.trimStart() : '';
   if (view.over || view.phase === 'verdict') return `${wake}${title}. ${text}`;
   if (view.phase === 'night' && view.turn) {
@@ -146,7 +128,6 @@ export function nightfallNarration(view, nameOf) {
   }
   return {
     reveal: `${words.intro} Show nobody.`,
-    night: `Night falls. The ${words.place} sleeps. Everyone, eyes on your own phone, and not a word until morning.${isQuietNight(view) ? ' Nobody is eliminated on the first night.' : ''}`,
     day: `${wake}Morning comes. ${title}. ${text} Talk it over.`,
     vote: `The vote is open. Who should go?`,
   }[view.phase];
@@ -195,7 +176,7 @@ const setText = (node, text) => {
 const listNames = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 // Reading the story aloud is up to each phone, and stays as chosen from one game to the next.
-// Until it is chosen, the host's phone reads when eyes will be closed, since someone has to call the turns.
+// Until it is chosen, the host's phone reads, since someone has to call the turns while eyes are closed.
 let aloud;
 // Whether this page has made a sound yet. Some browsers stay silent until speech starts from a tap.
 let sounded = false;
@@ -229,8 +210,9 @@ export function drawNightfall(container, first, submitMove) {
   const words = THEMES[first.theme];
   const roleName = role => words.roles[role][0];
   let args, open = false, stage, spoken, turned = 0, snapped = false;
-  const reading = () => aloud ?? Boolean(args.view.eyesClosed && args.host);
-  const narrate = () => speak(reading() ? nightfallNarration(args.view, nameOf) : '');
+  const reading = () => aloud ?? Boolean(args.host);
+  // The demonstration page shows a host's phone, but must not start talking.
+  const narrate = () => args.mute || speak(reading() ? nightfallNarration(args.view, nameOf) : '');
   // A new phase can arrive under a finger. A tap this soon after was meant for the button it replaced.
   const tooSoon = () => performance.now() - turned < 500;
 
@@ -332,7 +314,8 @@ export function drawNightfall(container, first, submitMove) {
     submitMove({ action: 'next', phase, day, turn });
   };
   const cast = el('p', 'nf-cast');
-  const voiceHint = el('p', 'nf-prompt', 'Eyes will be shut at night, so a phone has to call the turns. Turn this back on, or turn it on on another phone.');
+  const voiceHint = el('p', 'nf-prompt', `Eyes will be shut at night, so a phone has to call the turns. ${globalThis.speechSynthesis
+    ? 'Turn this back on, or turn it on on another phone.' : 'This one can’t read aloud, so ask someone to turn it on on theirs.'}`);
   const voice = el('button', 'nf-voice');
   voice.type = 'button';
   voice.hidden = !globalThis.speechSynthesis;
@@ -374,8 +357,8 @@ export function drawNightfall(container, first, submitMove) {
       narrate();
     }
     const playing = me?.alive && !over;
-    // With eyes closed, only the role whose turn it is has anything to tap.
-    const awake = !view.turn || me?.role === view.turn;
+    // At night only the role whose turn it is has anything to tap.
+    const awake = me?.role === view.turn;
     const choosing = playing && (phase === 'vote' || (phase === 'night' && open && awake));
     const meeting = view.turn === 'killer' && me?.role === 'killer' && isQuietNight(view);
     const showRoles = Boolean(over) || open;
@@ -409,7 +392,7 @@ export function drawNightfall(container, first, submitMove) {
       setText(prompt, phase !== 'night' || !me.alive ? ''
         : !awake ? 'It isn’t your turn. Close your eyes.'
         : meeting ? view.roles.killer > 1 ? MEETING.replace('pack', words.pack) : MEETING_ALONE
-        : view.split ? `Your ${words.pack} is split. Agree on one name to end the night.` : (isQuietNight(view) && FIRST_PROMPTS[me.role]) || PROMPTS[me.role]);
+        : view.split ? `Your ${words.pack} is split. Agree on one name to end the night.` : PROMPTS[me.role]);
     }
 
     channel.hidden = !open || !playing || !(view.pack?.length > 1);
@@ -486,7 +469,7 @@ export function drawNightfall(container, first, submitMove) {
       : host ? `You’re the narrator now, so you ${verb} ${rest}`
       : `${nameOf(hostSeat)} is ${keeper ? 'out' : 'watching'}, so they’re the narrator now. They ${verb} ${rest}`;
     const still = !(view.waiting ?? slow.length) ? 'Everyone has chosen. Check that your choice is still locked in.'
-      : phase === 'night' ? view.turn ? 'The night moves on once this turn is locked in' : 'Morning comes when everyone has locked in a choice'
+      : phase === 'night' ? 'The night moves on once this turn is locked in'
       : `Not ${phase === 'vote' ? 'locked in' : 'ready'} yet: ${slow.length > 5 ? `${slow.length} players` : listNames(slow)}`;
     setText(watching, me || over ? '' : 'You’re watching this one. You’ll be dealt into the next game.');
     setText(waiting, over ? '' : timed
@@ -501,7 +484,7 @@ export function drawNightfall(container, first, submitMove) {
     setText(cast, `In this game: ${Object.keys(words.roles).filter(key => view.roles[key])
       .map(key => `${view.roles[key]} ${words.roles[key][view.roles[key] === 1 ? 0 : 1]}`).join(' · ')}${
       guests.length ? `. Watching, and in for the next game: ${listNames(guests)}` : ''}`);
-    voiceHint.hidden = !view.eyesClosed || !host || reading() || voice.hidden || Boolean(over);
+    voiceHint.hidden = !host || Boolean(over) || (reading() && !voice.hidden);
     voice.setAttribute('aria-pressed', String(reading()));
     voice.textContent = reading() ? '🔊 Reading the story aloud' : '🔈 Read the story aloud on this phone';
   }
