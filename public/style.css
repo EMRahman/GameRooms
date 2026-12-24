@@ -80,9 +80,12 @@ summary { cursor: pointer; padding: .6rem .25rem; font-weight: 700; color: var(-
 .setup-head h2 { font: 850 1.6rem/1.05 ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; }
 .setup-head .eyebrow { margin-bottom: .35rem; }
 .setup-head .rules { margin: .5rem 0 0; font-size: .95rem; }
-.nightfall-choices { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.nightfall-choices { display: grid; gap: .35rem; }
 .nightfall-choices label { display: flex; align-items: center; gap: .4rem; min-height: 44px; cursor: pointer; }
-.nightfall-choices input { width: 20px; height: 20px; min-height: 0; accent-color: var(--orange); }
+.nightfall-choices input { margin: 0; width: 20px; height: 20px; min-height: 0; accent-color: var(--orange); }
+/* Lines the explanation up with the role's name, past its checkbox. It overlaps the foot of the label's
+   44px target, so taps pass through it. */
+.sheet .nightfall-choices .field-note { margin-top: -.6rem; padding-left: calc(20px + .4rem); line-height: 1.45; pointer-events: none; }
 .field-label { display: block; margin-bottom: .45rem; color: var(--muted); font: 750 .72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; }
 .segments { display: flex; flex-wrap: wrap; gap: 8px; }
 .segments button { flex: 1 1 auto; border-radius: 10px; background: #0c0d1f; }

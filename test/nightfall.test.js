@@ -6,7 +6,7 @@ import {
 
 // The board module listens for the page being hidden; its wording needs no page.
 globalThis.document ??= { addEventListener() {} };
-const { nightfallNarration, voteReason } = await import('../public/nightfall-board.js');
+const { THEMES, nightfallNarration, voteReason } = await import('../public/nightfall-board.js');
 
 // Seats are given the listed roles in order. The Mafia's first night is quiet, and the werewolves' is not.
 function game(...roles) { return deal('mafia', roles); }
@@ -478,6 +478,20 @@ test('optional roles fill one seat each and unused seats become citizens', () =>
       }
     }
   }
+});
+
+test('every optional role is explained to the host in both stories', () => {
+  for (const [theme, { place, roles }] of Object.entries(THEMES)) {
+    for (const role of ['seer', 'doctor', 'angel']) {
+      const explanation = roles[role][4];
+      assert.ok(explanation, `${theme} explains the ${role}`);
+      assert.ok(explanation.startsWith(`Helps the ${place}. `), `${theme} says whose side the ${role} is on`);
+      assert.doesNotMatch(explanation, /\byou/i, 'the host is not the one playing the role');
+    }
+  }
+  // The Mafia's first night is quiet, so only there does the Doctor start on the second.
+  assert.match(THEMES.mafia.roles.doctor[4], /after the first/);
+  assert.doesNotMatch(THEMES.werewolf.roles.doctor[4], /after the first/);
 });
 
 test('the Angel joins the pack secretly and a skipped split kills nobody', () => {

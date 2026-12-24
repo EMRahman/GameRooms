@@ -374,14 +374,23 @@
           <span class="field-label" id="level-label">Table size</span>
           <div class="segments" id="level-options" role="radiogroup" aria-labelledby="level-label"></div>
         </div>
-        <div class="field" id="nightfall-roles" hidden>
-          <span class="field-label">Optional roles</span>
+        <div class="field" id="nightfall-roles" role="group" aria-labelledby="nightfall-roles-label" hidden>
+          <span class="field-label" id="nightfall-roles-label">Optional roles</span>
+          <!-- Names and explanations come from THEMES, for the chosen story. -->
           <div class="nightfall-choices">
-            <label><input type="checkbox" id="nightfall-seer" checked><span>Seer</span></label>
-            <label><input type="checkbox" id="nightfall-doctor" checked><span>Healer</span></label>
-            <label><input type="checkbox" id="nightfall-angel">Guardian Angel (7+ players)</label>
+            <div>
+              <label><input type="checkbox" id="nightfall-seer" aria-describedby="nightfall-seer-note" checked><span></span></label>
+              <p class="field-note" id="nightfall-seer-note"></p>
+            </div>
+            <div>
+              <label><input type="checkbox" id="nightfall-doctor" aria-describedby="nightfall-doctor-note" checked><span></span></label>
+              <p class="field-note" id="nightfall-doctor-note"></p>
+            </div>
+            <div>
+              <label><input type="checkbox" id="nightfall-angel" aria-describedby="nightfall-angel-note"><span></span> (7+ players)</label>
+              <p class="field-note" id="nightfall-angel-note"></p>
+            </div>
           </div>
-          <p class="field-note">The Angel votes with the attackers in secret but wins with the village or town. All attackers must agree to kill.</p>
         </div>
         <p class="field-note" id="no-options" hidden>No settings for this game.</p>
         <div class="name-row">

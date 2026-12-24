@@ -1,6 +1,8 @@
 import { NOBODY, WHISPER_LENGTH, isQuietNight, nightRole } from './nightfall-rules.js';
 
 // Werewolf and Mafia differ in wording and scenery, and in whether anyone goes on the first night (isQuietNight).
+// Each role is [name, plural, emoji, card], where the card speaks to its player. Optional roles add a
+// fifth entry that explains the role to a host choosing whether to include it, who may never have played.
 export const THEMES = {
   werewolf: {
     title: 'Werewolf',
@@ -10,9 +12,12 @@ export const THEMES = {
     intro: 'Werewolves hide among the villagers. Look at your card in secret.',
     roles: {
       killer: ['Werewolf', 'Werewolves', '🐺', 'Each night, agree with your pack on someone to eliminate. By day, act like a villager.'],
-      angel: ['Guardian Angel', 'Guardian Angels', '😇', 'You win with the village. Wake with the pack and vote with them. Keep your identity secret. The pack must agree to kill.'],
-      seer: ['Seer', 'Seers', '🔮', 'Each night, look into one player’s heart and learn whether they are a werewolf.'],
-      doctor: ['Healer', 'Healers', '🌿', 'Each night, protect one player, yourself included. You can’t protect the same person two nights running.'],
+      angel: ['Guardian Angel', 'Guardian Angels', '😇', 'You win with the village. Wake with the pack and vote with them. Keep your identity secret. The pack must agree to kill.',
+        'Helps the village. Wakes with the werewolves and votes with them in secret, but wins with the village. The werewolves can’t tell which of them is the Angel, and they must all agree to kill, so the Angel can stop them.'],
+      seer: ['Seer', 'Seers', '🔮', 'Each night, look into one player’s heart and learn whether they are a werewolf.',
+        'Helps the village. Each night, picks one player and learns whether they are a werewolf.'],
+      doctor: ['Healer', 'Healers', '🌿', 'Each night, protect one player, yourself included. You can’t protect the same person two nights running.',
+        'Helps the village. Each night, picks one player to save if the werewolves attack them. Can pick themselves, but not the same person two nights running.'],
       citizen: ['Villager', 'Villagers', '🏡', 'You have no night power. Watch, listen, and vote the werewolves out.'],
     },
   },
@@ -24,9 +29,12 @@ export const THEMES = {
     intro: 'The Mafia has moved into town. Look at your card in secret.',
     roles: {
       killer: ['Mafioso', 'Mafiosi', '🎩', 'Every night after the first, agree with your family on someone to eliminate. By day, act like an honest citizen.'],
-      angel: ['Guardian Angel', 'Guardian Angels', '😇', 'You win with the town. Wake with the family and vote with them. Keep your identity secret. The family must agree to kill.'],
-      seer: ['Detective', 'Detectives', '🔍', 'Each night, investigate one player and learn whether they are Mafia.'],
-      doctor: ['Doctor', 'Doctors', '🩺', 'Every night after the first, protect one player, yourself included. You can’t protect the same person two nights running.'],
+      angel: ['Guardian Angel', 'Guardian Angels', '😇', 'You win with the town. Wake with the family and vote with them. Keep your identity secret. The family must agree to kill.',
+        'Helps the town. Wakes with the Mafia and votes with them in secret, but wins with the town. The Mafia can’t tell which of them is the Angel, and they must all agree to kill, so the Angel can stop them.'],
+      seer: ['Detective', 'Detectives', '🔍', 'Each night, investigate one player and learn whether they are Mafia.',
+        'Helps the town. Each night, picks one player and learns whether they are Mafia.'],
+      doctor: ['Doctor', 'Doctors', '🩺', 'Every night after the first, protect one player, yourself included. You can’t protect the same person two nights running.',
+        'Helps the town. Every night after the first, picks one player to save if the Mafia attack them. Can pick themselves, but not the same person two nights running.'],
       citizen: ['Citizen', 'Citizens', '🏠', 'You have no night power. Watch, listen, and vote the Mafia out.'],
     },
   },

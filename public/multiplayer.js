@@ -183,8 +183,10 @@ function renderSetup() {
   }
   $('nightfall-roles').hidden = game !== 'nightfall';
   if (game === 'nightfall') {
-    for (const role of ['seer', 'doctor']) {
-      $('nightfall-' + role).nextElementSibling.textContent = THEMES[chosen.theme].roles[role][0];
+    for (const role of ['seer', 'doctor', 'angel']) {
+      const [name, , , , explanation] = THEMES[chosen.theme].roles[role];
+      $('nightfall-' + role).nextElementSibling.textContent = name;
+      $(`nightfall-${role}-note`).textContent = explanation;
     }
   }
   $('no-options').hidden = Boolean(meta.sizes || setting);
