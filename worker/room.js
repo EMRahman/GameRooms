@@ -127,7 +127,7 @@ export class GameRoom extends DurableObject {
         // including anyone who arrived during the last round, and the rest can watch when they are back.
         const roster = rules?.depart ? connected.map(player => player.seat)
           : room.roundSeats ?? room.seats.flatMap((player, seat) => player ? [seat] : []);
-        if (!host || roster.length < minSeats(room.game) || connected.length !== roster.length ||
+        if (!host || roster.length < minSeats(room.game, room.options) || connected.length !== roster.length ||
             (msg.t === 'start') !== (room.phase === 'lobby')) return error('bad_request');
         if (room.count >= messageLimit(room.game)) return error('room_limit');
         if (rules && msg.t === 'rematch' && !rules.finished(room.state)) return error('bad_request');
@@ -307,7 +307,7 @@ export class GameRoom extends DurableObject {
     const chat = this.sql.exec('SELECT * FROM chat ORDER BY id DESC LIMIT 100').toArray().reverse();
     const view = room.state ? authoritative[room.game].view(room.state, seat) : undefined;
     send(ws, { t: 'welcome', view, game: room.game, phase: room.phase, round: room.round, seq: room.seq, seed: room.seed, options: room.options, seat,
-      hostSeat: room.hostSeat, maxSeats: room.seats.length, minSeats: minSeats(room.game), roundSeats: room.roundSeats, startedAt: room.startedAt, players: this.players(room), log, chat });
+      hostSeat: room.hostSeat, maxSeats: room.seats.length, minSeats: minSeats(room.game, room.options), roundSeats: room.roundSeats, startedAt: room.startedAt, players: this.players(room), log, chat });
     this.roster(room);
     // Two-seat games start as soon as the second player is connected. Larger games wait for the host.
     const filled = room.seats.flatMap((player, index) => player ? [index] : []);

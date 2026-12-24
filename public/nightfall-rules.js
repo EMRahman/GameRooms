@@ -28,11 +28,13 @@ function shuffle(items) {
   return items;
 }
 
-export function makeNightfall(seats, { theme = DEFAULT_THEME } = {}, names = []) {
-  const roles = shuffle(seats.map((_, index) => {
-    const killers = killerCount(seats.length);
-    return index < killers ? 'killer' : index === killers ? 'seer' : index === killers + 1 ? 'doctor' : 'citizen';
-  }));
+export function makeNightfall(seats, { theme = DEFAULT_THEME, seer = true, doctor = true, angel = false } = {}, names = []) {
+  const roles = Array(killerCount(seats.length)).fill('killer');
+  if (seer) roles.push('seer');
+  if (doctor) roles.push('doctor');
+  if (angel) roles.push('angel');
+  while (roles.length < seats.length) roles.push('citizen');
+  shuffle(roles);
   return {
     theme, phase: 'reveal', day: 0,
     players: seats.map((seat, index) => ({ seat, name: names[index] ?? `Player ${seat + 1}`, role: roles[index], alive: true, out: null })),
@@ -47,7 +49,8 @@ export const isQuietNight = ({ theme, day }) => theme === 'mafia' && day === 1;
 
 const find = (state, seat) => state.players.find(player => player.seat === seat);
 const living = state => state.players.filter(player => player.alive);
-const killers = state => living(state).filter(player => player.role === 'killer');
+export const nightRole = role => role === 'angel' ? 'killer' : role;
+const packMembers = state => living(state).filter(player => nightRole(player.role) === 'killer');
 // Who has locked in at least once this phase. Changing a night choice unlocks it, and once everyone
 // has locked in it is a split pack that does so. Phones are shown this, never `locked`, and at night
 // only whether anyone is missing: the pack talks before it agrees, so the last names would be the killers.
@@ -74,13 +77,13 @@ function enter(state, phase) {
 // The doctor has nothing to do on a quiet night.
 function turnAfter(state, turn) {
   return NIGHT_TURNS.slice(NIGHT_TURNS.indexOf(turn) + 1).find(role => !(role === 'doctor' && isQuietNight(state)) &&
-    living(state).some(player => player.role === role && !state.locked.includes(player.seat)));
+    living(state).some(player => nightRole(player.role) === role && !state.locked.includes(player.seat)));
 }
 
 // Whose choice the game is waiting on: everyone living, or only the role whose turn it is.
-const due = state => living(state).filter(player => !state.turn || player.role === state.turn);
+const due = state => living(state).filter(player => !state.turn || nightRole(player.role) === state.turn);
 // On a quiet night the pack only looks at each other, so there is nobody to tap.
-const onlyMeeting = (state, player) => state.turn === 'killer' && player.role === 'killer' && isQuietNight(state);
+const onlyMeeting = (state, player) => state.turn === 'killer' && nightRole(player.role) === 'killer' && isQuietNight(state);
 
 function eliminate(state, seat, how) {
   const player = find(state, seat);
@@ -89,7 +92,7 @@ function eliminate(state, seat, how) {
 }
 
 function checkWin(state) {
-  const bad = killers(state).length;
+  const bad = living(state).filter(player => player.role === 'killer').length;
   if (bad && bad < living(state).length - bad) return false;
   state.over = { team: bad ? 'killers' : 'citizens', reason: 'won' };
   return true;
@@ -105,8 +108,8 @@ export function mayPick(state, player, target) {
   if (!other?.alive) return false;
   if (state.phase === 'vote') return other !== player;
   if (state.phase !== 'night') return false;
-  if (player.role !== state.turn || onlyMeeting(state, player)) return false;
-  if (player.role === 'killer') return other.role !== 'killer';
+  if (nightRole(player.role) !== state.turn || onlyMeeting(state, player)) return false;
+  if (nightRole(player.role) === 'killer') return nightRole(other.role) !== 'killer';
   if (player.role === 'doctor') return target !== state.guarded;
   return other !== player;
 }
@@ -121,7 +124,7 @@ function tally(state, voters) {
   return [...counts].sort((a, b) => b[1] - a[1]);
 }
 
-const packAgrees = state => new Set(killers(state).map(({ seat }) => state.picks[seat])).size === 1;
+const packAgrees = state => new Set(packMembers(state).map(({ seat }) => state.picks[seat])).size === 1;
 
 function resolveNight(state) {
   const alive = living(state);
@@ -131,9 +134,12 @@ function resolveNight(state) {
     return player && state.locked.includes(player.seat) ? state.picks[player.seat] : null;
   };
   // The pack normally agrees. If the host moves the night on during a split, a tie is drawn at random.
-  const votes = tally(state, killers(state));
+  const votes = tally(state, packMembers(state));
   const tied = votes.filter(([, count]) => count === votes[0][1]);
-  const target = !quiet && tied.length ? tied[randomIndex(tied.length)][0] : null;
+  // A host skipping the pack cannot override the Angel's vote.
+  const unanimous = !alive.some(player => player.role === 'angel') ||
+    (packAgrees(state) && packMembers(state).every(player => state.locked.includes(player.seat)));
+  const target = !quiet && unanimous && tied.length ? tied[randomIndex(tied.length)][0] : null;
   const guarded = quiet ? null : choice('doctor');
   const checked = choice('seer');
   if (checked !== null) state.checks.push({ day: state.day, seat: checked, killer: find(state, checked).role === 'killer' });
@@ -193,14 +199,14 @@ export function applyNightfall(state, seat, move, { host = false } = {}) {
   // Private messages between living killers while they vote. They are wiped when the night ends.
   if (move.action === 'whisper') {
     const text = typeof move.text === 'string' ? move.text.trim() : '';
-    if (state.phase !== 'night' || state.turn !== 'killer' || player.role !== 'killer' || killers(state).length < 2 ||
+    if (state.phase !== 'night' || state.turn !== 'killer' || nightRole(player.role) !== 'killer' || packMembers(state).length < 2 ||
         !text || text.length > WHISPER_LENGTH) return false;
     state.whispers = [...(state.whispers ?? []), { seat, text }].slice(-WHISPERS_KEPT);
     return true;
   }
   if (move.action === 'lock') {
     if (!['reveal', 'night', 'vote'].includes(state.phase) || state.locked.includes(seat)) return false;
-    if (state.phase === 'night' && player.role !== state.turn) return false;
+    if (state.phase === 'night' && nightRole(player.role) !== state.turn) return false;
     if (state.phase !== 'reveal' && state.picks[seat] === undefined && !onlyMeeting(state, player)) return false;
     state.settled = [...new Set([...settled(state), seat])];
     state.locked.push(seat);
@@ -222,7 +228,7 @@ export function departNightfall(state, seat) {
   state.locked = state.locked.filter(item => !undone.includes(item));
   if (checkWin(state)) return;
   // The pack had already closed its eyes on someone who has now left, so it is woken to choose again.
-  if (state.turn && state.turn !== 'killer' && killers(state).some(player => undone.includes(player.seat))) {
+  if (state.turn && state.turn !== 'killer' && packMembers(state).some(player => undone.includes(player.seat))) {
     state.after = state.turn;
     state.turn = 'killer';
   }
@@ -241,7 +247,7 @@ export function endNightfall(state) {
 // Someone who joined after the deal has no player here, and gets only what is public.
 export function nightfallView(state, seat) {
   const me = find(state, seat);
-  const inPack = me?.role === 'killer';
+  const inPack = nightRole(me?.role) === 'killer';
   // Eliminated players may watch with every role visible, as they would with their eyes open.
   const seesAll = Boolean(state.over) || (me && !me.alive);
   const roles = {};
@@ -255,7 +261,8 @@ export function nightfallView(state, seat) {
     players: state.players.map(player => ({
       seat: player.seat, name: player.name, alive: player.alive, out: player.out,
       ...(night ? {} : { ready: settled(state).includes(player.seat) }),
-      ...(seesAll || !player.alive || player === me || (inPack && player.role === 'killer') ? { role: player.role } : {}),
+      ...(seesAll || !player.alive || player === me ? { role: player.role }
+        : inPack && nightRole(player.role) === 'killer' ? { role: 'killer' } : {}),
     })),
     me: me && {
       role: me.role, alive: me.alive, pick: state.picks[seat] ?? null, locked: state.locked.includes(seat),
@@ -268,7 +275,7 @@ export function nightfallView(state, seat) {
   // Only whom they chose last night, which they know already. Never whether it saved anyone.
   if (me?.role === 'doctor' && me.alive && state.phase === 'night') view.me.guarded = state.guarded;
   if (inPack && me.alive && state.phase === 'night' && state.turn === 'killer') {
-    const pack = killers(state);
+    const pack = packMembers(state);
     const quiet = isQuietNight(state);
     view.pack = pack.map(player => ({ seat: player.seat, pick: quiet ? null : state.picks[player.seat] ?? null, locked: state.locked.includes(player.seat) }));
     view.whispers = state.whispers ?? [];

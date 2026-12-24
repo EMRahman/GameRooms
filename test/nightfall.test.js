@@ -467,3 +467,44 @@ test('a player leaving frees anyone who chose them and can decide the game', () 
   endNightfall(limited);
   assert.deepEqual(limited.over, { team: null, reason: 'limit' });
 });
+
+test('optional roles fill one seat each and unused seats become citizens', () => {
+  for (const seer of [true, false]) {
+    for (const doctor of [true, false]) {
+      for (const angel of [true, false]) {
+        const { players } = makeNightfall([0, 1, 2, 3, 4, 5, 6], { seer, doctor, angel });
+        const expected = [K, K, seer ? S : C, doctor ? D : C, angel ? 'angel' : C, C, C];
+        assert.deepEqual(players.map(player => player.role).sort(), expected.sort());
+      }
+    }
+  }
+});
+
+test('the Angel joins the pack secretly and a skipped split kills nobody', () => {
+  const state = wolves(K, 'angel', C, C);
+  next(state);
+  assert.equal(nightfallView(state, 0).players[1].role, K);
+  assert.equal(nightfallView(state, 1).me.role, 'angel');
+  assert.equal(nightfallView(state, 2).players[1].role, undefined);
+  assert.equal(act(state, 0, 'pick', { target: 1 }), false);
+  choose(state, 0, 2);
+  choose(state, 1, 3);
+  assert.equal(nightfallView(state, 1).split, true);
+  next(state);
+  assert.equal(state.report.out, null);
+  departNightfall(state, 2);
+  assert.equal(state.over, null);
+  departNightfall(state, 3);
+  assert.equal(state.over.team, 'killers');
+});
+
+test('the Angel wins with the town and joins the quiet Mafia meeting', () => {
+  const state = game(K, 'angel', C, C);
+  next(state);
+  assert.equal(act(state, 0, 'lock'), true);
+  assert.equal(state.turn, K);
+  assert.equal(act(state, 1, 'lock'), true);
+  assert.equal(state.phase, 'day');
+  departNightfall(state, 0);
+  assert.equal(state.over.team, 'citizens');
+});

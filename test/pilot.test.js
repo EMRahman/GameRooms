@@ -30,7 +30,7 @@ const runtime = registerHooks({
 });
 const { default: worker, Budget } = await import('../worker/index.js');
 const { GameRoom } = await import('../worker/room.js');
-const { roomOptions } = await import('../worker/protocol.js');
+const { roomOptions, minSeats } = await import('../worker/protocol.js');
 runtime.deregister();
 
 function storage() {
@@ -681,4 +681,12 @@ test('GitHub Pages can access production rooms while other origins remain blocke
   assert.equal(denied.status, 403);
   const otherDeployment = await worker.fetch(new Request('https://other.workers.dev/api/stats', { headers }), env);
   assert.equal(otherDeployment.status, 403);
+});
+
+test('Angel rooms require enough players for two attackers', () => {
+  const options = roomOptions('nightfall', { angel: true, seer: false, doctor: false });
+  assert.deepEqual(options, { theme: 'werewolf', angel: true, seer: false, doctor: false });
+  assert.equal(minSeats('nightfall', options), 7);
+  assert.equal(minSeats('nightfall', { angel: false }), 4);
+  assert.equal(roomOptions('nightfall', { angel: 'true' }), null);
 });
