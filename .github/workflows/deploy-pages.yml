@@ -30,7 +30,7 @@ jobs:
 
       - name: Prepare game routes
         run: |
-          for game in dots_and_boxes fourfold go memory_match northstar iron_routes landlord conquest nightfall; do
+          for game in dots_and_boxes fourfold go memory_match northstar iron_routes landlord conquest nightfall smuggled_truths; do
             cp public/index.html "public/$game.html"
           done
 

@@ -599,6 +599,76 @@ test('A Nightfall round begun before a deploy still keeps a leaver\'s seat from 
   assert.deepEqual([seat, view.me], [5, undefined]);
 });
 
+test('Smuggled Truths sends the script only to the speaker, and a rematch brings new topics', async () => {
+  const context = roomContext();
+  const sockets = [];
+  context.getWebSockets = () => sockets;
+  const room = new GameRoom(context, {});
+  const ids = Array.from({ length: 4 }, () => crypto.randomUUID());
+  assert.deepEqual(roomOptions('smuggled_truths', {}), { captions: 'after' });
+  assert.equal(roomOptions('smuggled_truths', { captions: 'never' }), null);
+  await room.initialize(ids[0], 'smuggled_truths', { captions: 'after' });
+  assert.equal(room.info().maxSeats, 8);
+  const send = (ws, t, fields) => room.webSocketMessage(ws, JSON.stringify({ t, v: 1, ...fields }));
+  const players = ids.map(() => socket(sockets));
+  const viewOf = seat => players[seat].messages.findLast(msg => msg.view).view;
+  const move = (seat, data) => send(players[seat], 'move', { round: room.room.round, seq: 1, data: { talk: room.room.state.talk, ...data } });
+  for (const seat of [0, 1]) await send(players[seat], 'hello', { clientId: ids[seat], name: `Name ${seat}` });
+  await send(players[0], 'start');
+  assert.equal(players[0].messages.at(-1).code, 'bad_request', 'two players are not enough');
+  await send(players[2], 'hello', { clientId: ids[2], name: 'Name 2' });
+  await send(players[0], 'start');
+
+  const topics = [];
+  const playThrough = async () => {
+    while (!room.room.state.over) {
+      const { turn } = viewOf(0);
+      topics.push(room.room.state.topic);
+      await move(turn, { action: 'start' });
+      for (const seat of [0, 1, 2]) assert.equal('script' in viewOf(seat), seat === turn);
+      while (room.room.state.phase === 'talk') await move(turn, { action: 'next', line: room.room.state.line });
+      if (!room.room.state.over) await move(0, { action: 'continue' });
+    }
+  };
+  const first = viewOf(0).turn;
+  await move(first, { action: 'start' });
+  const listener = (first + 1) % 3;
+  const text = viewOf(first).script[0].text;
+  assert.ok(!JSON.stringify(viewOf(listener)).includes(text), 'the statement being read is not sent out');
+  await move(listener, { action: 'buzz', line: 0 });
+  assert.ok(JSON.stringify(viewOf(listener)).includes(text), 'until somebody calls it');
+
+  // A latecomer watches: no part in the game, and none of its secrets.
+  await send(players[3], 'hello', { clientId: ids[3], name: 'Late' });
+  assert.equal(viewOf(3).me, undefined);
+  assert.ok(!('script' in viewOf(3)));
+  await move(3, { action: 'buzz', line: 0 });
+  assert.equal(players[3].messages.at(-1).code, 'bad_request');
+  players[3].close();
+
+  topics.push(room.room.state.topic);
+  while (room.room.state.phase === 'talk') await move(first, { action: 'next', line: room.room.state.line });
+  await move(0, { action: 'continue' });
+  await playThrough();
+  for (let round = 2; round <= 3; round++) {
+    await send(players[0], 'rematch');
+    assert.equal(room.room.round, round);
+    await playThrough();
+  }
+  assert.equal(topics.length, 9);
+  assert.equal(new Set(topics).size, 9, 'no topic comes round twice while there are new ones');
+
+  // The game goes on without a leaver, until only one player is left.
+  await send(players[0], 'rematch');
+  const leaver = viewOf(0).turn;
+  await send(players[leaver], 'leave');
+  assert.equal(room.room.phase, 'playing');
+  const [stays, goes] = [0, 1, 2].filter(seat => seat !== leaver);
+  assert.notEqual(viewOf(stays).turn, leaver);
+  await send(players[goes], 'leave');
+  assert.deepEqual(viewOf(stays).over, { reason: 'left', winners: [stays] });
+});
+
 test('relay games keep the 2,000-message allowance', async () => {
   const { messageLimit } = await import('../worker/protocol.js');
   assert.equal(messageLimit('dots_and_boxes'), 2000);
