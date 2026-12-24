@@ -49,12 +49,12 @@ function setTheme(id) {
   const [first, ...rest] = killerSizes(MIN_PLAYERS, MAX_PLAYERS);
   const range = ({ from, to }) => from === to ? from : `${from}–${to}`;
   $('notes').replaceChildren(...[
-    `You need ${MIN_PLAYERS} to ${MAX_PLAYERS} players, each with a phone or tablet. Six or more is best.`,
+    `You need ${MIN_PLAYERS} to ${MAX_PLAYERS} players, each with a phone, tablet or computer. Six or more is best.`,
     `There is ${first.count} ${words.roles.killer[0]} with ${range(first)} players, ${rest.map(group => `${group.count} with ${range(group)}`).join(', ')}. There is always one ${words.roles.seer[0]} and one ${words.roles.doctor[0]}.`,
     'Secrets cover themselves whenever the phase changes or you leave the page. Tap to look again.',
     'The host opens each vote and starts each night, and can move the game on if someone is slow. The host plays too.',
     'If you leave you are out, and the game carries on without you. Anyone who arrives late can watch, and is dealt into the next game.',
-    'Play in one room, and turn up the host’s volume: that phone is the narrator, and calls each role in turn at night. Another phone can take over with “Read the story aloud”.',
+    'Play in one room. The host leads the game and is the narrator: their device calls each role in turn at night, so keep its sound on and turned up. Any other device can read too, with “Read the story aloud”.',
     id === 'mafia' ? 'The Mafia only meets on the first night. Nobody is eliminated until the second.' : 'The werewolves strike from the first night.',
   ].map(text => el('li', '', text)));
   show(step);

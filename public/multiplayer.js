@@ -125,7 +125,7 @@ const games = {
     title: 'Nightfall',
     players: '4–16 players',
     subtitle: 'Werewolf or Mafia · 4–16 players',
-    rules: 'For a group in one room, each with a phone. Your phone deals you a secret role. At night everyone closes their eyes, and the host’s phone calls each role in turn to open theirs, so turn its volume up. The werewolves or Mafia pick someone to eliminate. Then everyone wakes, talks it over and votes someone out. Werewolves strike from the first night; the Mafia only meet on theirs. Best with six or more.',
+    rules: 'For a group in one room, each with a phone, tablet or computer. Your device deals you a secret role. Whoever leads the game is the narrator: at night everyone closes their eyes, and the leader’s device calls each role in turn to open theirs, so keep its sound on and turned up. Other devices can read aloud too. The werewolves or Mafia pick someone to eliminate. Then everyone wakes, talks it over and votes someone out. Werewolves strike from the first night; the Mafia only meet on theirs. Best with six or more.',
     authoritative: true,
     // Playing in person: names matter, screens stay awake, and the invite steps aside during play.
     party: true,
@@ -627,7 +627,7 @@ function enterRoom(code) {
     selection.hidden = $('remove').hidden || maxSeats === 2;
     $('remove').textContent = playing ? party ? 'Remove offline player' : 'Free offline seat' : 'Remove player';
     $('chat').querySelector('button').disabled = !ready || !mayChat;
-    renderBoard?.(board, canMove, preview, movesAllowed, { seat, host, hostSeat, people: players });
+    renderBoard?.(board, canMove, preview, movesAllowed, { seat, host, hostSeat, people: players, deal: `${code}/${round}/${seat}` });
   }
   const chatTitle = () => games[game]?.party ? 'Room chat · everyone can read this' : 'Room chat';
   function addChat(message, live = false) {
