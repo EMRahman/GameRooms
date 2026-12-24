@@ -266,14 +266,28 @@
 .game-card:is(:hover, :focus-visible, .playing) .nf-art-out { animation: card-out .2s ease var(--d) forwards; }
 }
 @keyframes cq-art-hide { to { fill-opacity: 0; } }
-/* Smuggled Truths: the buzzer goes down, and a line in the speech is stamped true. */
-.st-art-stamp { transform-box: fill-box; transform-origin: center; }
-.st-art-waves { opacity: 0; }
+/* Smuggled Truths: the talk is spoken line by line, somebody buzzes, and the true line is stamped for
+   a point. It plays once, about four seconds, and ends on the still picture. */
+.st-art-stamp, .st-art-line, .st-art-bubble { transform-box: fill-box; transform-origin: center; }
+.st-art-line { transform-origin: left; }
+.st-art-waves, .st-art-voice path, .st-art-point { opacity: 0; }
+@keyframes st-art-line { from { transform: scaleX(0); } }
+@keyframes st-art-true { from { fill: #b9a98c; } }
+@keyframes st-art-voice { 50% { opacity: .85; } }
+@keyframes st-art-live { 50% { fill: #fff3cf; } }
 @keyframes st-art-buzz { 40%, 60% { transform: translateY(6px); } }
 @keyframes st-art-waves { 20%, 70% { opacity: 1; } }
 @keyframes st-art-stamp { 0% { opacity: 0; transform: scale(2.4); } 100% { opacity: 1; transform: none; } }
+@keyframes st-art-bubble { 25% { transform: translate(-2px, 2px) rotate(-1.5deg); } 60% { transform: translate(1px, 0) rotate(1deg); } }
+@keyframes st-art-point { 0% { opacity: 0; transform: translateY(14px); } 25%, 65% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px); } }
 @media (prefers-reduced-motion: no-preference) {
-.game-card:is(:hover, :focus-visible, .playing) .st-art-buzz { animation: st-art-buzz .35s ease .3s; }
-.game-card:is(:hover, :focus-visible, .playing) .st-art-waves { animation: st-art-waves .7s ease .45s; }
-.game-card:is(:hover, :focus-visible, .playing) .st-art-stamp { animation: st-art-stamp .25s cubic-bezier(.3, 1.2, .5, 1) .85s both; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-line { animation: st-art-line .7s ease-in-out var(--d) backwards; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-true { animation: st-art-line .7s ease-in-out var(--d) backwards, st-art-true .2s ease 2.25s backwards; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-voice path { animation: st-art-voice .5s ease-in-out var(--d, 0s) 3, st-art-voice .5s ease-in-out calc(2.6s + var(--d, 0s)) 2; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-live { animation: st-art-live .5s ease-in-out 7; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-buzz { animation: st-art-buzz .35s ease 1.75s; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-waves { animation: st-art-waves .7s ease 1.88s; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-stamp { animation: st-art-stamp .25s cubic-bezier(.3, 1.2, .5, 1) 2.15s backwards; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-bubble { animation: st-art-bubble .3s ease-out 2.35s; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-point { animation: st-art-point 1.4s ease-out 2.4s; }
 }
