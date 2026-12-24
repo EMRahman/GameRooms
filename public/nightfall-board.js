@@ -175,9 +175,11 @@ const setText = (node, text) => {
 };
 const listNames = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
-// Reading the story aloud is up to each phone, and stays as chosen from one game to the next.
-// Until it is chosen, the host's phone reads, since someone has to call the turns while eyes are closed.
+// Reading the story aloud is up to each device, and stays as chosen from one game to the next.
+// Until it is chosen, the host's device reads, since someone has to call the turns while eyes are closed.
 let aloud;
+// The deals whose role has been looked at here. Kept outside the board, which is rebuilt after a reconnection.
+const seen = new Set();
 // Whether this page has made a sound yet. Some browsers stay silent until speech starts from a tap.
 let sounded = false;
 let pause;
@@ -211,7 +213,7 @@ export function drawNightfall(container, first, submitMove) {
   const roleName = role => words.roles[role][0];
   let args, open = false, stage, spoken, turned = 0, snapped = false;
   const reading = () => aloud ?? Boolean(args.host);
-  // The demonstration page shows a host's phone, but must not start talking.
+  // The demonstration page shows a host's screen, but must not start talking.
   const narrate = () => args.mute || speak(reading() ? nightfallNarration(args.view, nameOf) : '');
   // A new phase can arrive under a finger. A tap this soon after was meant for the button it replaced.
   const tooSoon = () => performance.now() - turned < 500;
@@ -299,6 +301,7 @@ export function drawNightfall(container, first, submitMove) {
   lock.type = 'button';
   lock.onclick = () => act('lock');
   const watching = el('p', 'nf-prompt');
+  const narrator = el('p', 'nf-prompt');
   const waiting = el('p', 'nf-waiting');
   const next = el('button', 'nf-next');
   next.type = 'button';
@@ -314,8 +317,7 @@ export function drawNightfall(container, first, submitMove) {
     submitMove({ action: 'next', phase, day, turn });
   };
   const cast = el('p', 'nf-cast');
-  const voiceHint = el('p', 'nf-prompt', `Eyes will be shut at night, so a phone has to call the turns. ${globalThis.speechSynthesis
-    ? 'Turn this back on, or turn it on on another phone.' : 'This one can’t read aloud, so ask someone to turn it on on theirs.'}`);
+  const voiceHint = el('p', 'nf-prompt');
   const voice = el('button', 'nf-voice');
   voice.type = 'button';
   voice.hidden = !globalThis.speechSynthesis;
@@ -330,7 +332,7 @@ export function drawNightfall(container, first, submitMove) {
   };
   container.setAttribute('aria-label', `${words.title} game`);
   // The names come before the pack's channel, so every role's screen starts the same way.
-  container.replaceChildren(sky, report, watching, peek, secret, list, channel, lock, waiting, next, cast, voiceHint, voice);
+  container.replaceChildren(sky, report, narrator, watching, peek, secret, list, channel, lock, waiting, next, cast, voiceHint, voice);
   cover = () => { if (open && args) { open = false; draw(); } };
 
   function act(action, fields = {}) {
@@ -362,18 +364,29 @@ export function drawNightfall(container, first, submitMove) {
     const choosing = playing && (phase === 'vote' || (phase === 'night' && open && awake));
     const meeting = view.turn === 'killer' && me?.role === 'killer' && isQuietNight(view);
     const showRoles = Boolean(over) || open;
+    // One look is enough: the role can be covered again before saying so.
+    const deal = args.deal ?? container;
+    if (open && phase === 'reveal') seen.add(deal);
+    const knows = seen.has(deal) || me?.locked;
 
     const news = phase === 'vote' && !over ? null : view.report;
     const { title, text } = nightfallNews(view, nameOf);
     setText(headline, title);
     setText(detail, text);
 
+    // Whoever leads the game narrates it, and everyone hears so before the first night.
+    const calling = reading() && !voice.hidden;
+    setText(narrator, phase !== 'reveal' || over ? ''
+      : !host ? `${nameOf(hostSeat)} is leading the game, so they’re the narrator. Their device calls the turns out loud.${
+        calling || voice.hidden || args.mute ? '' : ' Yours can too, with the button below.'}`
+      : calling ? 'You’re leading the game, so you’re the narrator. This device calls the turns out loud, so keep its sound on and turned up. Others can turn on theirs too.' : '');
+
     peek.hidden = !me || Boolean(over);
     peek.setAttribute('aria-expanded', String(open));
     peek.classList.toggle('nf-big', !open && ['reveal', 'night'].includes(phase));
     peek.textContent = open ? 'Hide my secrets' : !me?.alive ? 'Watch with roles visible'
       : phase === 'night' ? 'Shield your screen, then tap to choose'
-      : phase === 'reveal' ? 'Shield your screen, then tap to see your role' : 'Check my role and notes';
+      : phase === 'reveal' ? `Shield your screen, then tap to see your role${knows ? ' again' : ''}` : 'Check my role and notes';
     secret.hidden = !open || !me || Boolean(over);
     if (!secret.hidden) {
       const [name, , emoji, description] = words.roles[me.role];
@@ -452,10 +465,10 @@ export function drawNightfall(container, first, submitMove) {
       else button.removeAttribute('aria-pressed');
     }
 
-    lock.hidden = !(choosing || (playing && phase === 'reveal' && open));
+    lock.hidden = !(choosing || (playing && phase === 'reveal' && knows));
     lock.disabled = !allowed || me?.locked || (choosing && !meeting && me.pick === null);
     const chosen = me?.pick === NOBODY ? 'Nobody' : nameOf(me?.pick);
-    lock.textContent = phase === 'reveal' ? me?.locked ? 'Locked in' : 'I know my role'
+    lock.textContent = phase === 'reveal' ? me?.locked ? 'You’re ready' : 'I know my role, I’m ready'
       : meeting ? 'Done'
       : me?.pick == null ? 'Tap a name first' : `${me.locked ? 'Locked in' : `Lock in my ${phase === 'vote' ? 'vote' : 'choice'}`}: ${chosen}`;
 
@@ -464,10 +477,10 @@ export function drawNightfall(container, first, submitMove) {
     const away = view.players.filter(player => player.alive && !person(player.seat)?.connected).map(player => nameOf(player.seat));
     const timed = ['reveal', 'night', 'vote'].includes(phase);
     const keeper = view.players.find(player => player.seat === hostSeat);
-    // As at a table, whoever runs the game and goes out becomes its narrator.
+    // Whoever leads the game goes on leading it, and narrating, when they are out or only watching.
     const runs = (verb, rest) => keeper?.alive ? host ? '' : `${nameOf(hostSeat)} ${verb}s ${rest}`
-      : host ? `You’re the narrator now, so you ${verb} ${rest}`
-      : `${nameOf(hostSeat)} is ${keeper ? 'out' : 'watching'}, so they’re the narrator now. They ${verb} ${rest}`;
+      : host ? `You’re still leading the game, so you ${verb} ${rest}`
+      : `${nameOf(hostSeat)} is ${keeper ? 'out' : 'watching'}, but still leading the game. They ${verb} ${rest}`;
     const still = !(view.waiting ?? slow.length) ? 'Everyone has chosen. Check that your choice is still locked in.'
       : phase === 'night' ? 'The night moves on once this turn is locked in'
       : `Not ${phase === 'vote' ? 'locked in' : 'ready'} yet: ${slow.length > 5 ? `${slow.length} players` : listNames(slow)}`;
@@ -484,9 +497,12 @@ export function drawNightfall(container, first, submitMove) {
     setText(cast, `In this game: ${Object.keys(words.roles).filter(key => view.roles[key])
       .map(key => `${view.roles[key]} ${words.roles[key][view.roles[key] === 1 ? 0 : 1]}`).join(' · ')}${
       guests.length ? `. Watching, and in for the next game: ${listNames(guests)}` : ''}`);
-    voiceHint.hidden = !host || Boolean(over) || (reading() && !voice.hidden);
+    setText(voiceHint, !host || over || (calling && phase === 'reveal') ? ''
+      : calling ? 'You’re the narrator. Keep this device’s sound on and turned up.'
+      : `Eyes will be shut at night, so a device has to call the turns. ${voice.hidden
+        ? 'This one can’t read aloud, so ask someone to turn it on on theirs.' : 'Turn this back on, or turn it on on another device.'}`);
     voice.setAttribute('aria-pressed', String(reading()));
-    voice.textContent = reading() ? '🔊 Reading the story aloud' : '🔈 Read the story aloud on this phone';
+    voice.textContent = reading() ? '🔊 Reading the story aloud' : '🔈 Read the story aloud on this device';
   }
 
   return (view, _canMove, _preview, allowed, room) => {

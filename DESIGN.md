@@ -418,7 +418,7 @@ would keep a room from hibernating.
 
 **Nightfall (Werewolf or Mafia).** For a group in the same room, played as at a table.
 Phases run `reveal → night → day → vote → verdict → night`. Everyone closes their eyes at
-night and a phone is the narrator. The night runs in turns named by `turn`: killers, seer,
+night and a device is the narrator. The night runs in turns named by `turn`: killers, seer,
 then doctor. Only that role can pick and lock, the pack's view is sent only during its own
 turn, and the host's `next` skips one turn. A role that is out is skipped, which tells
 nobody anything because its role was announced when it went. `picks` and `locked` carry
@@ -433,7 +433,7 @@ simulated games of 7–10 players with it, and 7 of 24 without.
 
 A view holds only the seat's own role; killers also see their pack and its live votes, and
 eliminated players see every role. Secrets stay covered until tapped, and the night status
-line is the same on every phone. The pack's turn ends when its living members have locked
+line is the same on every screen. The pack's turn ends when its living members have locked
 in and agree. While it lasts, a view says only whether anyone is missing (`waiting`),
 never who or how many, because the names left would be killers. A seat counts as in once
 it has locked in, even if it then picks again, because a re-pick after everyone has
@@ -449,11 +449,17 @@ room chat reaches everyone, so `mayChat(state, seat)` closes it at night and mak
 read-only for eliminated players until the game is over. Moves carry their `phase`, `day`
 and `turn`, and stale ones are refused, so a late tap cannot skip the next role.
 
-The calls are `nightfallNarration`, spoken through the browser's own speech. The host's
-phone reads unless it is turned off, and any phone can turn it on. It speaks only what
-every phone shows, and pauses between closing one role's eyes and waking the next. The
+Players may be on phones, tablets or computers, so the wording says "device". Whoever leads
+the game is the narrator. The reveal tells everyone so, and tells the host to keep the sound
+turned up. The calls are `nightfallNarration`, spoken through the browser's own speech. The
+host's device reads unless it is turned off, and any other can turn it on. It speaks only
+what every screen shows, and pauses between closing one role's eyes and waking the next. The
 morning announces only who was taken and what they were. Vibration was ruled out because
 iPhone browsers do not support it and a buzz gives away whose phone it is.
+
+One look at the role is enough to be ready: "I know my role, I'm ready" then stays, with the
+role covered or not. The board remembers the look by `deal` (room, round and seat), because a
+reconnection rebuilds it.
 
 A phase can change under a finger, so for half a second the board ignores a tap on the
 host's button, and a tap on the cover if the change has just covered open secrets. Without

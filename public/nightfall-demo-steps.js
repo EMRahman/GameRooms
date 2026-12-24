@@ -39,16 +39,16 @@ export function demoFrames(theme) {
   });
 
   frame('Everyone joins and is dealt a role',
-    'One person creates the room and the others scan its QR code. Then every phone looks like this. Shield your screen and tap to see who you are.',
+    'One person creates the room and the others scan its QR code. Then every screen looks like this. Shield your screen and tap to see who you are.',
     { focus: SHOWN.map(seat => [seat, '.nf-peek']) });
 
   frame('Four kinds of role',
-    `Amina is ${words.killerTag} and learns that Farid is too. Hugo is the ${lower('seer')}, Chloe is the ${lower('doctor')}, and Dev is a ${lower('citizen')}. Everyone taps “I know my role”.`,
+    `Amina is ${words.killerTag} and learns that Farid is too. Hugo is the ${lower('seer')}, Chloe is the ${lower('doctor')}, and Dev is a ${lower('citizen')}. After one look you can cover your role again and tap “I know my role, I’m ready”.`,
     { open: SHOWN, focus: SHOWN.map(seat => [seat, '.nf-secret']) });
 
   lockAll([...CAST.keys()]);
   frame('Night falls, and everyone closes their eyes',
-    `Dev is the host, so Dev’s phone is the narrator. It reads each step out loud: first “Everyone, close your eyes”, then “${plural}, open your eyes”.`,
+    `Dev is leading the game, so Dev is the narrator and keeps the sound turned up. Dev’s device reads each step out loud: first “Everyone, close your eyes”, then “${plural}, open your eyes”.`,
     { focus: SHOWN.map(seat => [seat, '.nf-report']) });
 
   // The two games open differently: the Mafia only meets on the first night, and werewolves strike.
@@ -80,7 +80,7 @@ export function demoFrames(theme) {
   act(AMINA, 'whisper', { text: 'Go with my pick' });
   pick(FARID, ELENA);
   frame('They settle on Elena',
-    'They can point at each other in silence, or send quick messages that no other phone is sent. Farid taps Elena’s name to switch. Once Farid locks it in, the narrator tells them to close their eyes.',
+    'They can point at each other in silence, or send quick messages that nobody else is sent. Farid taps Elena’s name to switch. Once Farid locks it in, the narrator tells them to close their eyes.',
     { open: [AMINA], focus: [[AMINA, '.nf-list']] });
 
   act(FARID, 'lock');
@@ -97,11 +97,11 @@ export function demoFrames(theme) {
 
   act(CHLOE, 'lock');
   frame('Everyone wakes, and Elena is out',
-    'The narrator tells everyone to open their eyes. Every phone shows who was eliminated and what they were, and nothing else about the night.',
+    'The narrator tells everyone to open their eyes. Every screen shows who was eliminated and what they were, and nothing else about the night.',
     { focus: SHOWN.map(seat => [seat, '.nf-report']) });
 
   frame(`The ${lower('seer')} learns something`,
-    `By day every phone has the same “Check my role and notes” button, so tapping it gives nothing away. Hugo looks and sees the result: Amina is ${words.killerTag}. Now Hugo has to persuade the others without becoming the next target.`,
+    `By day every screen has the same “Check my role and notes” button, so tapping it gives nothing away. Hugo looks and sees the result: Amina is ${words.killerTag}. Now Hugo has to persuade the others without becoming the next target.`,
     { open: [HUGO], focus: [[HUGO, '.nf-secret']] });
 
   act(DEV, 'next');
@@ -131,7 +131,7 @@ export function demoFrames(theme) {
 
   act(CHLOE, 'lock');
   frame('Nobody is eliminated',
-    `The ${lower('doctor')} saved Hugo. The phones say only that everyone is safe, not who was attacked or who saved them.`,
+    `The ${lower('doctor')} saved Hugo. The screens say only that everyone is safe, not who was attacked or who saved them.`,
     { focus: SHOWN.map(seat => [seat, '.nf-report']) });
 
   act(DEV, 'next');
