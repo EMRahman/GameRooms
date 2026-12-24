@@ -14,7 +14,11 @@ export const defaultGame = 'dots_and_boxes';
 // instead of adding a row per move, so they get a larger allowance.
 export const messageLimit = game => authoritative[game] ? 4000 : 2000;
 export const maxSeats = game => ({ memory_match: 5, iron_routes: 5, landlord: 6, conquest: 6, nightfall: MAX_PLAYERS })[game] ?? 2;
-export const minSeats = game => game === 'nightfall' ? MIN_PLAYERS : 2;
+export const minSeats = (game, options) => {
+  if (game !== 'nightfall') return 2;
+  // A lone attacker would know the only other pack member is the Angel.
+  return options?.angel ? 7 : MIN_PLAYERS;
+};
 export const clientIdValid = id => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id);
 
 export function roomOptions(game, options) {

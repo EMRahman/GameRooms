@@ -472,8 +472,8 @@ test('optional roles fill one seat each and unused seats become citizens', () =>
   for (const seer of [true, false]) {
     for (const doctor of [true, false]) {
       for (const angel of [true, false]) {
-        const { players } = makeNightfall([0, 1, 2, 3], { seer, doctor, angel });
-        const expected = [K, seer ? S : C, doctor ? D : C, angel ? 'angel' : C];
+        const { players } = makeNightfall([0, 1, 2, 3, 4, 5, 6], { seer, doctor, angel });
+        const expected = [K, K, seer ? S : C, doctor ? D : C, angel ? 'angel' : C, C, C];
         assert.deepEqual(players.map(player => player.role).sort(), expected.sort());
       }
     }
