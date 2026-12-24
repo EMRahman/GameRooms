@@ -33,7 +33,14 @@ export function roomOptions(game, options) {
   }
   if (game === 'nightfall') {
     const theme = options?.theme ?? DEFAULT_THEME;
-    return THEME_IDS.includes(theme) ? { theme } : null;
+    if (!THEME_IDS.includes(theme)) return null;
+    const settings = { theme };
+    for (const role of ['seer', 'doctor', 'angel']) {
+      if (options?.[role] === undefined) continue;
+      if (typeof options[role] !== 'boolean') return null;
+      settings[role] = options[role];
+    }
+    return settings;
   }
   if (game === 'memory_match') {
     const level = options?.level ?? 'easy';

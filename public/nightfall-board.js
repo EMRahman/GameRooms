@@ -1,4 +1,4 @@
-import { NOBODY, WHISPER_LENGTH, isQuietNight } from './nightfall-rules.js';
+import { NOBODY, WHISPER_LENGTH, isQuietNight, nightRole } from './nightfall-rules.js';
 
 // Werewolf and Mafia differ in wording and scenery, and in whether anyone goes on the first night (isQuietNight).
 export const THEMES = {
@@ -10,6 +10,7 @@ export const THEMES = {
     intro: 'Werewolves hide among the villagers. Look at your card in secret.',
     roles: {
       killer: ['Werewolf', 'Werewolves', '🐺', 'Each night, agree with your pack on someone to eliminate. By day, act like a villager.'],
+      angel: ['Guardian Angel', 'Guardian Angels', '😇', 'You win with the village. Wake with the pack and vote with them. Keep your identity secret. The pack must agree to kill.'],
       seer: ['Seer', 'Seers', '🔮', 'Each night, look into one player’s heart and learn whether they are a werewolf.'],
       doctor: ['Healer', 'Healers', '🌿', 'Each night, protect one player, yourself included. You can’t protect the same person two nights running.'],
       citizen: ['Villager', 'Villagers', '🏡', 'You have no night power. Watch, listen, and vote the werewolves out.'],
@@ -23,6 +24,7 @@ export const THEMES = {
     intro: 'The Mafia has moved into town. Look at your card in secret.',
     roles: {
       killer: ['Mafioso', 'Mafiosi', '🎩', 'Every night after the first, agree with your family on someone to eliminate. By day, act like an honest citizen.'],
+      angel: ['Guardian Angel', 'Guardian Angels', '😇', 'You win with the town. Wake with the family and vote with them. Keep your identity secret. The family must agree to kill.'],
       seer: ['Detective', 'Detectives', '🔍', 'Each night, investigate one player and learn whether they are Mafia.'],
       doctor: ['Doctor', 'Doctors', '🩺', 'Every night after the first, protect one player, yourself included. You can’t protect the same person two nights running.'],
       citizen: ['Citizen', 'Citizens', '🏠', 'You have no night power. Watch, listen, and vote the Mafia out.'],
@@ -47,7 +49,8 @@ const MEETING_ALONE = 'Nobody is eliminated on the first night. Tap Done and clo
 
 // The name a role is called by when its turn comes, as in “Werewolves, open your eyes”.
 function turnName({ theme, roles }, turn) {
-  return THEMES[theme].roles[turn][roles[turn] > 1 ? 1 : 0];
+  const count = roles[turn] + (turn === 'killer' ? roles.angel ?? 0 : 0);
+  return THEMES[theme].roles[turn][count > 1 ? 1 : 0];
 }
 const closeEyes = view => view.after ? `${turnName(view, view.after)}, close your eyes.` : '';
 
@@ -122,7 +125,7 @@ export function nightfallNarration(view, nameOf) {
     const first = !view.after;
     const before = first ? `Night falls. The ${words.place} sleeps. Everyone, close your eyes, and not a word until morning.` : closeEyes(view);
     const quiet = isQuietNight(view);
-    const task = quiet && view.turn === 'killer' ? view.roles.killer > 1 ? 'Find each other without a sound.' : 'Nobody is eliminated on the first night.'
+    const task = quiet && view.turn === 'killer' ? view.roles.killer + (view.roles.angel ?? 0) > 1 ? 'Find each other without a sound.' : 'Nobody is eliminated on the first night.'
       : `${PROMPTS[view.turn].slice(0, -1)}, without a sound.`;
     return `${before}\n${turnName(view, view.turn)}, open your eyes. ${task}`;
   }
@@ -360,9 +363,9 @@ export function drawNightfall(container, first, submitMove) {
     }
     const playing = me?.alive && !over;
     // At night only the role whose turn it is has anything to tap.
-    const awake = me?.role === view.turn;
+    const awake = nightRole(me?.role) === view.turn;
     const choosing = playing && (phase === 'vote' || (phase === 'night' && open && awake));
-    const meeting = view.turn === 'killer' && me?.role === 'killer' && isQuietNight(view);
+    const meeting = view.turn === 'killer' && nightRole(me?.role) === 'killer' && isQuietNight(view);
     const showRoles = Boolean(over) || open;
     // One look is enough: the role can be covered again before saying so.
     const deal = args.deal ?? container;
@@ -395,17 +398,17 @@ export function drawNightfall(container, first, submitMove) {
       about.textContent = me.alive ? description : 'You are out. Every role is shown below. Keep a straight face and don’t help the living.';
       const said = playing && view.whispers?.findLast(whisper => whisper.seat !== args.seat);
       const facts = (me.checks ?? []).map(check => `Night ${check.day}: ${nameOf(check.seat)} is ${check.killer ? '' : 'not '}${words.killerTag}.`);
-      const mates = me.role === 'killer' ? view.players.filter(player => player.role === 'killer' && player.alive && player.seat !== args.seat) : [];
+      const mates = nightRole(me.role) === 'killer' ? view.players.filter(player => player.role === 'killer' && player.alive && player.seat !== args.seat) : [];
       if (me.alive && mates.length) facts.push(`Your ${words.pack}: ${listNames(mates.map(player => nameOf(player.seat)))}.`);
-      else if (me.alive && me.role === 'killer' && view.roles.killer > 1) facts.push(`You are the last of your ${words.pack}.`);
+      else if (me.alive && nightRole(me.role) === 'killer' && view.roles.killer + (view.roles.angel ?? 0) > 1) facts.push(`You are the last of your ${words.pack}.`);
       // The channel is below the names, so the latest word from the pack is repeated up here.
       if (said) facts.push(`${nameOf(said.seat)} says: “${said.text}”`);
       notes.replaceChildren(...facts.map(fact => el('li', '', fact)));
       notes.hidden = !facts.length;
       setText(prompt, phase !== 'night' || !me.alive ? ''
         : !awake ? 'It isn’t your turn. Close your eyes.'
-        : meeting ? view.roles.killer > 1 ? MEETING.replace('pack', words.pack) : MEETING_ALONE
-        : view.split ? `Your ${words.pack} is split. Agree on one name to end the night.` : PROMPTS[me.role]);
+        : meeting ? view.roles.killer + (view.roles.angel ?? 0) > 1 ? MEETING.replace('pack', words.pack) : MEETING_ALONE
+        : view.split ? `Your ${words.pack} is split. Agree on one name to end the night.` : PROMPTS[nightRole(me.role)]);
     }
 
     channel.hidden = !open || !playing || !(view.pack?.length > 1);

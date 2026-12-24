@@ -181,6 +181,12 @@ function renderSetup() {
     $('level-options').className = `segments ${setting.className ?? ''}`.trim();
     pickOption($('level-options'), setting.choices, chosen[setting.key], value => { chosen[setting.key] = value; }, setting.decorate);
   }
+  $('nightfall-roles').hidden = game !== 'nightfall';
+  if (game === 'nightfall') {
+    for (const role of ['seer', 'doctor']) {
+      $('nightfall-' + role).nextElementSibling.textContent = THEMES[chosen.theme].roles[role][0];
+    }
+  }
   $('no-options').hidden = Boolean(meta.sizes || setting);
   requireName(meta.party);
   showGuide($('setup-guide'), meta, chosen);
@@ -353,6 +359,9 @@ $('create').onsubmit = async event => {
     if (games[game].sizes) options.size = chosen.size;
     const { setting } = games[game];
     if (setting) options[setting.key] = chosen[setting.key];
+    if (game === 'nightfall') {
+      for (const role of ['seer', 'doctor', 'angel']) options[role] = $('nightfall-' + role).checked;
+    }
     const res = await fetch(apiUrl('/api/rooms'), {
       method: 'POST', headers,
       body: JSON.stringify({ game, clientId: id(), options }),
