@@ -153,7 +153,7 @@ async function handleRequest(request, env, github) {
       return json(await env.BUDGET.getByName('rooms').stats());
     }
 
-    if (request.method === 'GET' && /^\/(dots_and_boxes|fourfold|go|memory_match|northstar|iron_routes|landlord|conquest|nightfall)(\.html)?$/.test(pathname)) {
+    if (request.method === 'GET' && /^\/(dots_and_boxes|fourfold|go|memory_match|northstar|iron_routes|landlord|conquest|nightfall|smuggled_truths)(\.html)?$/.test(pathname)) {
       return env.ASSETS.fetch(new URL('/', url));
     }
 

@@ -35,6 +35,7 @@ playable pilot, anyone can deploy their own copy on a free Cloudflare account.
 | iron_routes | 2-5 | Hidden hands and tickets | Authoritative (shipped) |
 | conquest | 2-6 | Hidden hands and deployments | Authoritative (shipped) |
 | nightfall | 4-16 | Hidden roles, night choices and votes | Authoritative (shipped; not in `Games`) |
+| smuggled_truths | 3-8 | Which statements are true | Authoritative (shipped; not in `Games`) |
 
 Single-player games (snake, pocket_snake, driftbelt, linefall) remain only in `Games`.
 The first release covers the four open-information games. Hidden-information games
@@ -325,7 +326,7 @@ is stored for replay.
   the public limits. Owners can set the key in the Cloudflare dashboard after deployment.
 - **Per-room lifetime limit.** Each room accepts up to 2,000 moves and chat messages
   combined (4 KB each) across all rounds. Server-run games (`northstar`, `iron_routes`,
-  `landlord`, `conquest`, `nightfall`) get 4,000, because each of their moves overwrites the one
+  `landlord`, `conquest`, `nightfall`, `smuggled_truths`) get 4,000, because each of their moves overwrites the one
   stored game state instead of adding a row, so the room's storage does not grow and
   expiry deletes almost nothing. Each of those moves is still one row write, so the
   worst case is 10 full rooms × 4,000 = 40,000 of the 100,000 daily writes. The
@@ -405,7 +406,7 @@ move log stays empty, so a reconnecting client rebuilds from `welcome.view`.
 Authoritative moves skip the `seq === expectedSeq` check because the server
 validates them against its own state. Simultaneous moves, such as every
 Iron Routes player choosing starting tickets at once, all succeed in arrival order.
-Rematch requires `finished(state)`. Northstar, Iron Routes, Landlord, Conquest and Nightfall use this path.
+Rematch requires `finished(state)`. Northstar, Iron Routes, Landlord, Conquest, Nightfall and Smuggled Truths use this path.
 Landlord runs on the server so dice and card draws cannot be forged; every game is
 timed (15, 25 or 40 rounds) because an untimed game can exceed the room's message limit.
 Conquest runs on the server so dice, card draws and hands stay honest. Territories are
@@ -479,7 +480,31 @@ says why, worked out from `report.votes`: a tie, a win for "Nobody", or no votes
 real rules (`nightfall-demo-steps.js`) and draws four real boards, inert, so it needs no
 room or server. A test builds every step, so a rule change that breaks the script is caught.
 
-Games that register `depart(state, seat)` (only Nightfall so far) carry on when a player
+**Smuggled Truths.** A bluffing game in the manner of a radio panel show, for one room or a
+call. Each player gives one talk, in a random order, and phases run `ready → talk → recap`. A
+talk is a fixed script of 12 statements, 5 of them true, which the speaker reads out and
+steps through with `next`. That is how a buzz is tied to a statement without timers, and it
+gives nothing away because the speaker presses it after truths and lies alike. The buzzer
+opens by itself with every statement, for everyone but the speaker.
+
+The first buzz settles a statement: +1 for a truth, −1 for a lie. A second buzz that was
+already on its way is accepted and changes nothing, because losing a race is not a mistake.
+People also buzz just after the speaker has moved on, so for 1.2 seconds the board aims a
+press at the statement before (`buzzLine`), and the server accepts the current statement or
+that one. The speaker scores 1 for each truth read out and not called. A talk ends early
+once all its truths are found, since every later buzz could only lose.
+
+The scripts and rules are in `worker/`, not `public/`, so no page can load the answers. Only
+the speaker's view has `script`. Other views get a statement once the speaker is past it or
+someone has called it, or as it is read if the room's `captions` option is `live`, for
+players who cannot hear well. `truth` is sent once a statement is called, and `source` only
+in the recap, because having one marks a truth. A lie must be plainly false, not just
+unproven. The speaker can have their device read the script out.
+
+A rematch passes the finished state to `make` as `last`, so topics already `heard` in that
+room go to the back of the deck. Ending a game early forgets them.
+
+Games that register `depart(state, seat)` (Nightfall and Smuggled Truths) carry on when a player
 leaves: `leave` and `vacate` take that player out of the round instead of ending the game
 or offering the seat, `state` then carries the new `roundSeats`, and only the host may
 send `end`. The room keeps the seats dealt into the round in `dealt`. A latecomer, or a

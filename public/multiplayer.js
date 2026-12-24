@@ -14,6 +14,7 @@ import { ROUND_CHOICES as CONQUEST_ROUNDS } from './conquest-rules.js';
 import { drawConquest } from './conquest-board.js';
 import { THEME_IDS, DEFAULT_THEME, mayChatNightfall } from './nightfall-rules.js';
 import { THEMES, drawNightfall, isNight, nightfallOutcome, nightfallStatus } from './nightfall-board.js';
+import { drawSmuggledTruths, smuggledTruthsOutcome, smuggledTruthsStatus } from './smuggled-truths-board.js';
 
 const apiOrigin = location.origin === 'https://emrahman.github.io' && location.pathname.startsWith('/GameRooms/')
   ? 'https://gamerooms.ehsanr-web.workers.dev' : location.origin;
@@ -139,11 +140,27 @@ const games = {
     mayChat: (view, seat) => mayChatNightfall(view, seat),
     draw: (container, view, submit) => drawNightfall(container, view, submit),
   },
+  smuggled_truths: {
+    title: 'Smuggled Truths',
+    players: '3–8 players',
+    subtitle: 'Bluffing talks · 3–8 players',
+    rules: 'Take turns to read out a ready-made talk that is mostly lies, with five truths hidden in it. Everyone else has a buzzer. Call a truth to win a point, but call a lie and you lose one. The speaker scores a point for every truth that gets past the group. Play in one room or over a call: you need to hear each other.',
+    authoritative: true,
+    party: true,
+    setting: {
+      key: 'captions', label: 'Show each statement to listeners', fallback: 'after',
+      choices: [['After it is said', 'after'], ['While it is said', 'live']],
+    },
+    result: view => view.over ? view.over.winners : undefined,
+    outcome: smuggledTruthsOutcome,
+    status: smuggledTruthsStatus,
+    draw: (container, view, submit) => drawSmuggledTruths(container, view, submit),
+  },
 };
 
 const pageGame = location.pathname.split('/').pop().replace(/\.html$/, '');
 // The chosen size and table are remembered per page visit; each game falls back to its first option.
-const chosen = { size: games.dots_and_boxes.sizes[0], level: Object.keys(MEMORY_LEVELS)[0], rounds: 25, map: DEFAULT_MAP, theme: DEFAULT_THEME };
+const chosen = { size: games.dots_and_boxes.sizes[0], level: Object.keys(MEMORY_LEVELS)[0], rounds: 25, map: DEFAULT_MAP, theme: DEFAULT_THEME, captions: 'after' };
 
 function pickOption(container, options, value, onPick, decorate) {
   container.replaceChildren(...options.map(([label, option]) => {
@@ -290,12 +307,12 @@ $('name').addEventListener('change', () => localStorage.setItem('gamerooms-name'
 const linkedCard = [...document.querySelectorAll('.game-card')].find(card => `#${card.dataset.game}` === location.hash);
 if (linkedCard && !inviteCode) openSetup(linkedCard);
 
-// Touch screens have no hover, so these two cards play when they scroll into view.
+// Touch screens have no hover, so these cards play when they scroll into view.
 if (matchMedia('(hover: none)').matches) {
   const watcher = new IntersectionObserver(entries => {
     for (const entry of entries) entry.target.classList.toggle('playing', entry.isIntersecting);
   }, { threshold: .7 });
-  for (const card of document.querySelectorAll('[data-game="conquest"], [data-game="nightfall"]')) watcher.observe(card);
+  for (const card of document.querySelectorAll('[data-game="conquest"], [data-game="nightfall"], [data-game="smuggled_truths"]')) watcher.observe(card);
 }
 const id = () => localStorage.getItem('gamerooms-id') ?? createId();
 
@@ -549,6 +566,8 @@ function enterRoom(code) {
     $('paper').classList.toggle('conquest-paper', game === 'conquest');
     container.classList.toggle('nightfall-board', game === 'nightfall');
     $('paper').classList.toggle('nightfall-paper', game === 'nightfall');
+    container.classList.toggle('smuggled-board', game === 'smuggled_truths');
+    $('paper').classList.toggle('smuggled-paper', game === 'smuggled_truths');
     const nameOf = index => players.find(player => player.seat === index)?.name ?? `Player ${index + 1}`;
     renderBoard = games[game].draw?.(container, board, submitMove, seat, nameOf) ?? drawDots(container, board.size);
   }
@@ -572,7 +591,7 @@ function enterRoom(code) {
     $('room').classList.toggle('solo', partyOn);
     // Everyone reads the room chat, so it is out of reach at night, away from the pack's private messages.
     $('chat-panel').hidden = partyOn && isNight(board);
-    const mayChat = !partyOn || games[game].mayChat(board, seat);
+    const mayChat = !partyOn || (games[game].mayChat?.(board, seat) ?? true);
     $('message').disabled = !mayChat;
     $('message').placeholder = mayChat ? 'Write a message…' : `You are ${board?.me ? 'out' : 'watching'}, so you can only read`;
     $('rules').hidden = partyOn;

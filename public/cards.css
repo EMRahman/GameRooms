@@ -74,6 +74,7 @@
       background-size: 20px 20px;
     }
 .art-nightfall { --card-bg: linear-gradient(90deg, #1b2450, #2a1c48 52%, #43202c); }
+.art-smuggled { --card-bg: radial-gradient(circle at 60% 40%, #5a2440, #1d0f1e 76%); }
 .art-landlord { --card-bg: radial-gradient(circle at 45% 38%, #1f5b46, #0a261d 72%); }
 .art-landlord::before {
       inset: 0;
@@ -265,3 +266,14 @@
 .game-card:is(:hover, :focus-visible, .playing) .nf-art-out { animation: card-out .2s ease var(--d) forwards; }
 }
 @keyframes cq-art-hide { to { fill-opacity: 0; } }
+/* Smuggled Truths: the buzzer goes down, and a line in the speech is stamped true. */
+.st-art-stamp { transform-box: fill-box; transform-origin: center; }
+.st-art-waves { opacity: 0; }
+@keyframes st-art-buzz { 40%, 60% { transform: translateY(6px); } }
+@keyframes st-art-waves { 20%, 70% { opacity: 1; } }
+@keyframes st-art-stamp { 0% { opacity: 0; transform: scale(2.4); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+.game-card:is(:hover, :focus-visible, .playing) .st-art-buzz { animation: st-art-buzz .35s ease .3s; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-waves { animation: st-art-waves .7s ease .45s; }
+.game-card:is(:hover, :focus-visible, .playing) .st-art-stamp { animation: st-art-stamp .25s cubic-bezier(.3, 1.2, .5, 1) .85s both; }
+}

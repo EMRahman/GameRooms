@@ -264,7 +264,7 @@ export class GameRoom extends DurableObject {
     room.round++;
     room.seq = 0;
     room.seed = rules ? null : crypto.getRandomValues(new Uint32Array(1))[0];
-    if (rules) room.state = rules.make(roster, room.options, roster.map(index => room.seats[index]?.name));
+    if (rules) room.state = rules.make(roster, room.options, roster.map(index => room.seats[index]?.name), room.state);
     this.room = room;
     const started = { t: 'started', round: room.round, seed: room.seed, options: room.options, roundSeats: room.roundSeats, players: this.players(room) };
     if (rules) this.sendViews(room, started);

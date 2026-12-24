@@ -5,6 +5,7 @@ import { MEMORY_LEVELS, validFlip } from '../public/memory-rules.js';
 import { ROUND_CHOICES } from '../public/landlord-rules.js';
 import { ROUND_CHOICES as CONQUEST_ROUNDS } from '../public/conquest-rules.js';
 import { THEME_IDS, DEFAULT_THEME, MIN_PLAYERS, MAX_PLAYERS } from '../public/nightfall-rules.js';
+import { CAPTIONS, MIN_PLAYERS as MIN_TELLERS, MAX_PLAYERS as MAX_TELLERS } from './smuggled-truths.js';
 import { MAP_IDS, DEFAULT_MAP } from '../public/iron-routes-rules.js';
 
 import { authoritative } from './authoritative.js';
@@ -13,8 +14,9 @@ export const defaultGame = 'dots_and_boxes';
 // Lifetime moves and chat messages per room. Server-run games overwrite one stored state
 // instead of adding a row per move, so they get a larger allowance.
 export const messageLimit = game => authoritative[game] ? 4000 : 2000;
-export const maxSeats = game => ({ memory_match: 5, iron_routes: 5, landlord: 6, conquest: 6, nightfall: MAX_PLAYERS })[game] ?? 2;
+export const maxSeats = game => ({ memory_match: 5, iron_routes: 5, landlord: 6, conquest: 6, nightfall: MAX_PLAYERS, smuggled_truths: MAX_TELLERS })[game] ?? 2;
 export const minSeats = (game, options) => {
+  if (game === 'smuggled_truths') return MIN_TELLERS;
   if (game !== 'nightfall') return 2;
   // A lone attacker would know the only other pack member is the Angel.
   return options?.angel ? 7 : MIN_PLAYERS;
@@ -45,6 +47,10 @@ export function roomOptions(game, options) {
       settings[role] = options[role];
     }
     return settings;
+  }
+  if (game === 'smuggled_truths') {
+    const captions = options?.captions ?? CAPTIONS[0];
+    return CAPTIONS.includes(captions) ? { captions } : null;
   }
   if (game === 'memory_match') {
     const level = options?.level ?? 'easy';

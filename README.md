@@ -14,7 +14,7 @@
 
 ## Games
 
-Nightfall was made for this site. The other eight games come from the original [Side Quest arcade](https://emrahman.github.io/Games/).
+Nightfall and Smuggled Truths were made for this site. The other eight games come from the original [Side Quest arcade](https://emrahman.github.io/Games/).
 
 | Game | Players | What you do |
 |---|---|---|
@@ -27,6 +27,7 @@ Nightfall was made for this site. The other eight games come from the original [
 | **Landlord** | 2–6 | Trade properties and compete for wealth. |
 | **Conquest** | 2–6 | Vie for control of the map. |
 | **Nightfall** | 4–16 | Play Werewolf or Mafia, with a phone, tablet or computer each. The devices deal the secret roles and take the secret votes. At night everyone closes their eyes, and the device of whoever leads the game is the narrator, calling each role in turn, so nobody sits out. Werewolves strike from the first night; the Mafia only meets on theirs. Made for one room, so argue out loud. Latecomers watch, then join the next game. [Watch a sample game](https://gamerooms.ehsanr-web.workers.dev/nightfall-demo). |
+| **Smuggled Truths** | 3–8 | Take turns to read out a ready-made talk that is mostly lies, with five truths hidden in it. Everyone else’s device is a buzzer: call a truth to win a point, but call a lie and you lose one. The speaker scores for every truth that slips past. There are ten talks, from penguins to the London Underground, and each truth comes with a source. Play in one room or over a call. |
 
 ## Deploy your own
 

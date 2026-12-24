@@ -2,10 +2,11 @@ import { makeBattle, applyNorthstar, northstarView } from './northstar.js';
 import { makeIronRoutes, applyIronRoutes, ironRoutesView, endIronRoutes } from '../public/iron-routes-rules.js';
 import { makeLandlord, applyLandlord, landlordView, endLandlord } from '../public/landlord-rules.js';
 import { makeNightfall, applyNightfall, nightfallView, endNightfall, departNightfall, mayChatNightfall } from '../public/nightfall-rules.js';
+import { makeSmuggledTruths, applySmuggledTruths, smuggledTruthsView, endSmuggledTruths, departSmuggledTruths } from './smuggled-truths.js';
 import { makeConquest, applyConquest, conquestView, endConquest } from '../public/conquest-rules.js';
 
 // Games whose state lives only in the Durable Object. Each seat receives its own view.
-//   make(roundSeats, options, names) -> state
+//   make(roundSeats, options, names, last) -> state; `last` is the finished game's state on a rematch
 //   apply(state, seat, move, { host }) -> true when the move was legal (state is mutated in place)
 //   view(state, seat) -> what that seat may see
 //   finished(state) -> true once a rematch may start
@@ -50,5 +51,13 @@ export const authoritative = {
     end: endNightfall,
     depart: departNightfall,
     mayChat: mayChatNightfall,
+  },
+  smuggled_truths: {
+    make: makeSmuggledTruths,
+    apply: applySmuggledTruths,
+    view: smuggledTruthsView,
+    finished: state => Boolean(state.over),
+    end: endSmuggledTruths,
+    depart: departSmuggledTruths,
   },
 };
