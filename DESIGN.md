@@ -449,6 +449,9 @@ room chat reaches everyone, so `mayChat(state, seat)` closes it at night and mak
 read-only for eliminated players until the game is over. Moves carry their `phase`, `day`
 and `turn`, and stale ones are refused, so a late tap cannot skip the next role.
 
+The setup dialog explains each optional role under its checkbox, always visible because phones
+have no hover. That wording sits beside the role's card in `THEMES`, so the two change together.
+
 Players may be on phones, tablets or computers, so the wording says "device". Whoever leads
 the game is the narrator. The reveal tells everyone so, and tells the host to keep the sound
 turned up. The calls are `nightfallNarration`, spoken through the browser's own speech. The
