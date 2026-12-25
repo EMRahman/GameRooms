@@ -194,7 +194,7 @@ export function drawSmuggledTruths(container, first, submitMove) {
     setText(intro, !view.title ? 'The last talk was cut short, so its truths stay secret.'
       : phase === 'ready' ? speaking
         ? `Read your talk through, then perform it. Hidden in it are ${view.truths} truths. You score a point for each one that nobody calls, so say the lies as if they were true. Keep your screen to yourself.`
-        : `${speaker} is about to give a talk that is mostly lies, with ${view.truths} truths hidden in it. When you think you hear a truth, hit the buzzer. A truth wins you a point. A lie costs you one.`
+        : `${speaker} is about to give a talk that is mostly lies, with ${view.truths} truths hidden in it. Some of the lies are easy to believe. When you think you hear a truth, hit the buzzer. A truth wins you a point. A lie costs you one.`
       : phase === 'recap' ? view.smuggled
         ? `${nameOf(view.turn)} smuggled ${view.smuggled} of ${plural(view.truths, 'truth')} past everyone: +${view.smuggled}.`
         : `Every truth that was read out got caught. ${nameOf(view.turn)} smuggled none.` : '');
@@ -249,7 +249,7 @@ export function drawSmuggledTruths(container, first, submitMove) {
     saidBox.hidden = !statements.length;
     saidTitle.textContent = phase === 'recap' ? 'What was true' : 'Said so far';
     listStatements(said, statements, statement => {
-      const { text, truth, by, source } = statement;
+      const { text, truth, by, fact, source } = statement;
       const item = el('li', truth ? 'st-true' : '');
       item.value = statement.line + 1;
       item.append(el('span', '', text));
@@ -258,8 +258,9 @@ export function drawSmuggledTruths(container, first, submitMove) {
       if (by !== undefined) notes.push(`called by ${by === seat ? 'you' : nameIn(view, by)}`);
       else if (truth) notes.push('smuggled');
       if (notes.length) item.append(el('small', '', notes.join(' · ')));
+      if (fact) item.append(el('small', 'st-fact', fact));
       if (source) {
-        const link = Object.assign(el('a', '', 'Really? See the source'), { href: source, target: '_blank', rel: 'noopener' });
+        const link = Object.assign(el('a', '', truth ? 'Really? See the source' : 'See the source'), { href: source, target: '_blank', rel: 'noopener' });
         item.append(link);
       }
       return item;

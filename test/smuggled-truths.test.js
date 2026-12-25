@@ -18,26 +18,29 @@ function game(count = 3, options) {
 const act = (state, seat, action, fields = {}, host = false) =>
   applySmuggledTruths(state, seat, { action, talk: state.talk, ...fields }, { host });
 const speaker = state => state.order[state.talk];
-const lines = (state, truth) => TOPICS[state.topic].script.flatMap((statement, index) => Boolean(statement.source) === truth ? [index] : []);
+const lines = (state, truth) => TOPICS[state.topic].script.flatMap((statement, index) => statement.truth === truth ? [index] : []);
 const score = (state, seat) => state.players[seat].score;
 function readTo(state, line) {
   if (state.phase === 'ready') assert.ok(act(state, speaker(state), 'start'));
   while (state.phase === 'talk' && state.line < line) assert.ok(act(state, speaker(state), 'next', { line: state.line }));
 }
 
-test('there are ten talks, each with five sourced truths among seven lies', () => {
+test('there are ten talks, each with five truths, four myths and three jokes', () => {
   assert.equal(Object.keys(TOPICS).length, 10);
   const patterns = new Set();
   for (const [id, { title, about, script }] of Object.entries(TOPICS)) {
     assert.ok(title && about, id);
     assert.equal(script.length, 12, id);
-    assert.equal(script.filter(statement => statement.source).length, 5, id);
-    for (const { text, source } of script) {
+    assert.equal(script.filter(statement => statement.truth).length, 5, id);
+    assert.equal(script.filter(statement => !statement.truth && statement.fact).length, 4, id);
+    for (const { text, truth, fact, source } of script) {
       assert.match(text, /^[A-Z].*[.”]$/, text);
       assert.ok(text.length <= 140, `short enough to say in one breath: ${text}`);
+      if (fact) assert.match(fact, /^[A-Z].*\.$/, fact);
+      assert.equal(Boolean(source), Boolean(truth || fact), `a truth or a correction needs a source: ${text}`);
       if (source) assert.equal(new URL(source).protocol, 'https:');
     }
-    patterns.add(script.map(statement => statement.source ? 'T' : 'L').join(''));
+    patterns.add(script.map(statement => statement.truth ? 'T' : 'L').join(''));
   }
   assert.equal(patterns.size, 10, 'the truths are never in the same places');
   const texts = Object.values(TOPICS).flatMap(topic => topic.script.map(statement => statement.text));
@@ -106,12 +109,14 @@ test('listeners are never sent an answer before it is called', () => {
       assert.equal('script' in view, false);
       assert.deepEqual(view.said.filter(statement => 'truth' in statement).map(statement => statement.line), [5]);
       const sent = JSON.stringify(view);
-      assert.ok(!sent.includes('http'), 'a source would give a truth away');
+      assert.ok(!sent.includes('http'), 'only truths and myths have a source');
+      assert.ok(!script.some(({ fact }) => fact && sent.includes(fact)), 'a correction would give a lie away');
       script.forEach(({ text }, index) => assert.equal(sent.includes(text), index < 6 || (index === 6 && captions === 'live'), `${captions} ${index}`));
     }
     readTo(state, 12);
     const { said } = smuggledTruthsView(state, 1);
     assert.equal(said.filter(statement => statement.truth && statement.source).length, 5);
+    assert.equal(said.filter(statement => statement.truth === false && statement.fact && statement.source).length, 4, 'the myths are put right');
   }
 });
 
