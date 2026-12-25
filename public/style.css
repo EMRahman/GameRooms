@@ -911,6 +911,7 @@ body[data-theme="mafia"][data-time="day"] { --sky-top: #6f8494; --sky-low: #dcbf
 .st-list small, .st-list a { display: block; margin-top: .15rem; font-size: .88rem; }
 .st-list small { color: var(--soft); font-weight: 700; }
 .st-list .st-true small { color: var(--true); }
+.st-list .st-fact { color: #fff4e4; font-weight: 500; }
 .st-list a { width: fit-content; padding: .3rem 0; }
 .st-scores { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .st-scores li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .8rem; padding: .5rem .8rem; border-radius: 10px; background: #2a1a2c; overflow-wrap: anywhere; }

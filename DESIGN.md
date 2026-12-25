@@ -497,9 +497,19 @@ once all its truths are found, since every later buzz could only lose.
 The scripts and rules are in `worker/`, not `public/`, so no page can load the answers. Only
 the speaker's view has `script`. Other views get a statement once the speaker is past it or
 someone has called it, or as it is read if the room's `captions` option is `live`, for
-players who cannot hear well. `truth` is sent once a statement is called, and `source` only
-in the recap, because having one marks a truth. A lie must be plainly false, not just
-unproven. The speaker can have their device read the script out.
+players who cannot hear well. `truth` is sent once a statement is called, and `source` and
+`fact` only in the recap, because having one marks a truth or a myth. A lie must be plainly
+false, not just unproven. The speaker can have their device read the script out.
+
+Three of the seven lies in a talk are jokes, and four are myths: believable, and put right
+in the recap by a sourced `fact`. At first all seven were jokes. In 100 simulated games of
+3–8 players, each seat played by a small language model (Claude Haiku) with a human persona,
+only 6 of 3,734 lies were ever called, so nobody risked the −1 and the fastest finger won. The
+same 100 line-ups with the myths called 565 of 3,725, about one a talk, while the speaker still
+smuggled about 1.2 truths. Well-known misconceptions fooled few players. The myths that work
+best sound like the truths: a plain, specific fact with one detail changed. The model players
+rated both versions equally fun (6.5 and 6.4 out of 10), and they know more trivia than most
+people, so treat the numbers as a comparison and not as a forecast.
 
 A rematch passes the finished state to `make` as `last`, so topics already `heard` in that
 room go to the back of the deck. Ending a game early forgets them.

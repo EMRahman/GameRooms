@@ -17,8 +17,7 @@ function shuffle(items) {
 
 const playerAt = (state, seat) => state.players.find(player => player.seat === seat && !player.left);
 const script = state => TOPICS[state.topic].script;
-const isTruth = statement => Boolean(statement.source);
-const truthCount = state => script(state).filter(isTruth).length;
+const truthCount = state => script(state).filter(statement => statement.truth).length;
 const foundCount = state => Object.values(state.calls).filter(call => call.truth).length;
 
 // `last` is the state of the room's previous game, so a rematch starts with topics nobody has heard.
@@ -52,7 +51,7 @@ function finish(state, reason) {
 // The talk is over: every truth that was read out and not caught scores for the speaker.
 function reveal(state) {
   const speaker = playerAt(state, speakerOf(state));
-  state.smuggled = script(state).filter((statement, index) => isTruth(statement) && index < state.line && !state.calls[index]).length;
+  state.smuggled = script(state).filter((statement, index) => statement.truth && index < state.line && !state.calls[index]).length;
   speaker.score += state.smuggled;
   speaker.smuggled += state.smuggled;
   state.phase = 'recap';
@@ -90,7 +89,7 @@ export function applySmuggledTruths(state, seat, move, { host = false } = {}) {
           (line !== state.line && line !== state.line - 1)) return false;
       // Somebody else got there first. That is no mistake, so it is accepted and changes nothing.
       if (state.calls[line]) return true;
-      const truth = isTruth(script(state)[line]);
+      const truth = script(state)[line].truth;
       state.calls[line] = { seat, truth };
       state.latest = { talk: state.talk, line };
       player.score += truth ? 1 : -1;
@@ -166,11 +165,11 @@ export function smuggledTruthsView(state, seat) {
     const known = call || phase === 'recap';
     return [{
       line: index, text: statement.text, by: call?.seat,
-      ...(known && { truth: isTruth(statement) }),
-      ...(phase === 'recap' && statement.source && { source: statement.source }),
+      ...(known && { truth: statement.truth }),
+      ...(phase === 'recap' && { fact: statement.fact, source: statement.source }),
     }];
   });
   // Only the speaker is sent the script.
-  if (speaking && phase !== 'recap') view.script = statements.map(statement => ({ text: statement.text, truth: isTruth(statement) }));
+  if (speaking && phase !== 'recap') view.script = statements.map(statement => ({ text: statement.text, truth: statement.truth }));
   return view;
 }
