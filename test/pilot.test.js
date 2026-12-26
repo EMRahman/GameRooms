@@ -273,7 +273,7 @@ test('Northstar keeps fleets private while validating deployment, shots and reco
   assert.equal(a.view.stage, 'deployment');
   assert.deepEqual(a.view.fleet.map(ship => ship.cells.length), [5, 4, 3, 3, 2]);
   assert.deepEqual(Object.keys(a.view).sort(), [
-    'enemySunk', 'fleet', 'incoming', 'lastShot', 'locked', 'outgoing', 'stage', 'turn', 'winner',
+    'enemySunk', 'fleet', 'incoming', 'lastShot', 'locked', 'outgoing', 'stage', 'sunkShips', 'turn', 'winner',
   ]);
 
   let seq = 1;
@@ -294,7 +294,7 @@ test('Northstar keeps fleets private while validating deployment, shots and reco
   await action(0, { action: 'shuffle' }, false);
   await action(1, { action: 'lock' });
   await action(1, { action: 'fire', point: 0 }, false);
-  await action(0, { action: 'fire', point: enemy[0] });
+  assert.deepEqual((await action(0, { action: 'fire', point: enemy[0] })).sunkShips, []);
   await action(0, { action: 'fire', point: enemy[0] }, false);
   assert.equal((await action(0, { action: 'fire', point: miss })).turn, 1);
 
@@ -310,7 +310,10 @@ test('Northstar keeps fleets private while validating deployment, shots and reco
   const ownPoints = a.view.fleet.flatMap(ship => ship.cells);
   const replyMiss = a.view.incoming.findIndex((_, point) => !ownPoints.includes(point));
   await action(1, { action: 'fire', point: replyMiss });
-  for (const point of enemy.slice(1)) await action(0, { action: 'fire', point });
+  const first = b.view.fleet[0];
+  for (const point of first.cells.slice(1)) await action(0, { action: 'fire', point });
+  assert.deepEqual(peer.messages.at(-1).view.sunkShips, [first]);
+  for (const point of enemy.slice(first.cells.length)) await action(0, { action: 'fire', point });
   assert.equal(peer.messages.at(-1).view.winner, 0);
   assert.equal(peer.messages.at(-1).view.enemySunk.length, 5);
   await send(peer, 'rematch');

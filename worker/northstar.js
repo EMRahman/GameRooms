@@ -81,6 +81,7 @@ export function applyNorthstar(battle, seat, move) {
 export function northstarView(battle, seat) {
   const incoming = battle.shots[1 - seat];
   const outgoing = battle.shots[seat];
+  const revealed = battle.fleets[1 - seat].filter(ship => sunk(ship, outgoing));
   return {
     stage: battle.stage,
     turn: battle.turn,
@@ -90,6 +91,7 @@ export function northstarView(battle, seat) {
     fleet: battle.fleets[seat],
     incoming,
     outgoing,
-    enemySunk: battle.fleets[1 - seat].filter(ship => sunk(ship, outgoing)).map(ship => ship.name),
+    enemySunk: revealed.map(ship => ship.name),
+    sunkShips: revealed,
   };
 }
