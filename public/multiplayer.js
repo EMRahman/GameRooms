@@ -307,12 +307,19 @@ $('name').addEventListener('change', () => localStorage.setItem('gamerooms-name'
 const linkedCard = [...document.querySelectorAll('.game-card')].find(card => `#${card.dataset.game}` === location.hash);
 if (linkedCard && !inviteCode) openSetup(linkedCard);
 
-// Touch screens have no hover, so these cards play when they scroll into view.
+// Smuggled Truths plays its scene whenever it scrolls into view. Touch screens have no hover, so there
+// Conquest and Nightfall do too.
+const scenes = new IntersectionObserver(entries => {
+  for (const entry of entries) entry.target.classList.toggle('playing', entry.isIntersecting);
+}, { threshold: .7 });
+const talkCard = document.querySelector('[data-game="smuggled_truths"]');
+scenes.observe(talkCard);
+// The floating point is the last thing to move; letting go then means hovering plays the scene again.
+talkCard.addEventListener('animationend', event => {
+  if (event.animationName === 'st-art-point') talkCard.classList.remove('playing');
+});
 if (matchMedia('(hover: none)').matches) {
-  const watcher = new IntersectionObserver(entries => {
-    for (const entry of entries) entry.target.classList.toggle('playing', entry.isIntersecting);
-  }, { threshold: .7 });
-  for (const card of document.querySelectorAll('[data-game="conquest"], [data-game="nightfall"], [data-game="smuggled_truths"]')) watcher.observe(card);
+  for (const card of document.querySelectorAll('[data-game="conquest"], [data-game="nightfall"]')) scenes.observe(card);
 }
 const id = () => localStorage.getItem('gamerooms-id') ?? createId();
 
