@@ -102,6 +102,7 @@ summary { cursor: pointer; padding: .6rem .25rem; font-weight: 700; color: var(-
 .player { padding: .6rem .75rem; border: 2px solid var(--border); border-radius: 14px; overflow-wrap: anywhere; background: rgba(12, 13, 29, .6); }
 .player.active { border-color: currentColor; }
 .player strong { display: block; font-size: 1.6rem; }
+.player .score-note { display: block; color: var(--muted); font-size: .78rem; }
 .player-0 { color: var(--coral); }
 .player-1 { color: var(--tide); }
 #turn { font-weight: 750; min-height: 1.45em; }
@@ -517,6 +518,28 @@ button.northstar-cell:not(:disabled):hover { background: #44788a; }
 .ll-card.fortune b { color: #d9721e; }
 .ll-card.fund b { color: #2c6fb5; }
 
+.ll-worth { min-width: 0; padding: .35rem .7rem; border: 1px solid var(--border); border-radius: .75rem; background: #123b2f; }
+.ll-worth summary { align-content: center; cursor: pointer; }
+.ll-worth summary b { color: var(--ink); font-size: 1.05rem; }
+.ll-worth summary small { display: block; color: #c9d6cc; font-size: .8rem; }
+.ll-graph { height: 132px; border-radius: .4rem; touch-action: pan-y; cursor: crosshair; }
+.ll-graph svg { display: block; }
+.ll-graph text { fill: #a9bdb0; font: 600 10px/1 ui-monospace, monospace; }
+.ll-graph .grid { stroke: #2a5345; stroke-width: 1; }
+.ll-graph .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+/* Blue and violet look the same to some colour-blind players, so violet is dashed. */
+.ll-graph .line.seat-4 { stroke-dasharray: 7 4; }
+.ll-graph .leader { stroke-width: 1; opacity: .6; }
+.ll-graph .end { stroke: #123b2f; stroke-width: 2; }
+.ll-graph .glyph { fill: #10261f; font: 10px/1 system-ui, sans-serif; }
+.ll-graph .probe { stroke: #f7f7ff; stroke-width: 1; opacity: .7; }
+.ll-key { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .2rem 0 .3rem; font-size: .82rem; }
+.ll-key > b { min-width: 7.2em; color: #c9d6cc; }
+.ll-key > span { display: inline-flex; align-items: center; gap: .35rem; }
+@media (max-width: 520px) { .ll-key > b { flex: 0 0 100%; } }
+.ll-key strong { font-variant-numeric: tabular-nums; }
+.ll-key .ll-piece { width: 18px; height: 18px; font-size: 10px; }
+
 .ll-panel { display: grid; gap: .7rem; }
 .ll-panel h3, .ll-panel h4 { margin: 0; }
 .ll-panel p { margin: 0; }
@@ -526,6 +549,7 @@ button.northstar-cell:not(:disabled):hover { background: #44788a; }
 .ll-now small, .ll-small { color: var(--muted); font-size: .8rem; }
 .ll-now small { display: block; }
 .ll-cash { font: 900 1.3rem/1 ui-monospace, monospace; color: #f6c453; }
+.ll-cash small, .ll-pl .money small { display: block; margin-top: .25rem; color: var(--muted); font: 600 .7rem/1 system-ui, sans-serif; text-align: right; }
 .ll-instruction { font-weight: 650; }
 .ll-panel button.danger { color: #fff; background: #c9402f; border-color: #c9402f; }
 .ll-box { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--border); border-radius: .75rem; background: #123b2f; }

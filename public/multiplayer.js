@@ -102,9 +102,9 @@ const games = {
     title: 'Landlord',
     players: '2–6 players',
     subtitle: 'Property trading · 2–6 players',
-    rules: 'Roll, move and buy streets. Unbought property goes to auction. Own a whole colour group to build houses and charge more rent. Trade on your turn. Bankrupt players are out; the richest player when time runs out wins.',
+    rules: 'Roll, move and buy streets. Unbought property goes to auction. Own a whole colour group to build houses and charge more rent. Trade on your turn. Bankrupt players are out; the richest player when time runs out wins. In an unlimited game, play goes on until one player is left; two unlimited rooms can open each day.',
     authoritative: true,
-    setting: { key: 'rounds', label: 'Game length', choices: ROUND_CHOICES.map(n => [`${n} rounds`, n]), fallback: 25 },
+    setting: { key: 'rounds', label: 'Game length', choices: ROUND_CHOICES.map(n => [n ? `${n} rounds` : 'Unlimited', n]), fallback: 25 },
     result: view => view.over ? view.winner : undefined,
     status: (view, seat) => view.trade ? (view.turn === seat ? 'A trade offer for you' : 'Trade offer waiting')
       : view.auction ? (view.turn === seat ? 'Your bid' : 'Auction in progress') : undefined,
@@ -387,7 +387,9 @@ $('create').onsubmit = async event => {
     });
     const body = await res.json();
     if (!res.ok) {
-      createNotice(body.resetsAt ? `Room creation reopens at ${new Date(body.resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : body.error);
+      const opens = new Date(body.resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      createNotice(body.reason === 'unlimited' ? `Today’s unlimited games are used up. Choose a number of rounds, or try again at ${opens}.`
+        : body.resetsAt ? `Room creation reopens at ${opens}.` : body.error);
       return;
     }
     location.href = new URL(`./${game}.html?room=${body.code}`, location.href);
@@ -614,6 +616,12 @@ function enterRoom(code) {
         const score = document.createElement('strong');
         score.textContent = board.scores[index];
         card.append(score);
+        if (board.scoreNotes?.[index]) {
+          const note = document.createElement('small');
+          note.className = 'score-note';
+          note.textContent = board.scoreNotes[index];
+          card.append(note);
+        }
       }
       return card;
     }));

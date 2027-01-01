@@ -1,6 +1,7 @@
 import {
   GROUPS, SP, BAIL, SALARY, STATION_RENT, UTIL_MULT, RR, UT, DECK_NAMES,
   money, owned, ownsGroup, rentFor, maxRaise, buildReason, sellReason, mortReason, unmortCost, tradeable, canManage, isProp,
+  worthPoints, worthGap,
 } from './landlord-rules.js';
 
 // Seat colours match the player cards in style.css.
@@ -23,12 +24,20 @@ function dieHTML(v) {
   return range(9).map(k => `<i class="${pips.includes(k + 1) ? 'on' : ''}"></i>`).join('');
 }
 
+// Round steps for an axis, at most about `count` of them.
+function niceStep(span, count) {
+  const unit = 10 ** Math.floor(Math.log10(span / count));
+  return [1, 2, 5, 10].map(n => n * unit).find(step => span / step <= count);
+}
+
 export function drawLandlord(container, seat, submit, nameOf) {
   let last = null;
   let focus = -1;        // space whose deed is open
   let listPid = null;    // player whose property list is open
   let draft = null;      // trade being written
   let lastRolled = -1;
+  let chart = null;      // the graph as last drawn: points, scales and who is on it
+  let probe = -1;        // graph point being read, or -1 for the latest
 
   const board = document.createElement('div');
   board.className = 'll-board';
@@ -58,7 +67,13 @@ export function drawLandlord(container, seat, submit, nameOf) {
   const panel = document.createElement('div');
   panel.className = 'll-panel';
   container.setAttribute('aria-label', 'Landlord');
-  container.replaceChildren(board, panel);
+  const worth = document.createElement('details');
+  worth.className = 'll-worth';
+  worth.open = true;
+  worth.innerHTML = `<summary><b></b><small></small></summary>
+    <div class="ll-graph" role="slider" tabindex="0" aria-label="Net worth by round"></div><p class="ll-key"></p>`;
+  const graph = worth.querySelector('.ll-graph');
+  container.replaceChildren(worth, board, panel);
 
   // The board scales its type and tokens from its own width.
   const resize = new ResizeObserver(() => {
@@ -67,6 +82,7 @@ export function drawLandlord(container, seat, submit, nameOf) {
     board.classList.toggle('compact', width < 620);
   });
   resize.observe(board);
+  new ResizeObserver(() => { if (last?.view) paintGraph(last.view); }).observe(graph);
 
   const pidName = (view, pid) => pid < 0 ? 'the bank' : view.seats[pid] === seat ? 'You' : nameOf(view.seats[pid]);
   const token = (view, pid, extra = '') => `<span class="ll-piece${extra}" style="--pc:${SEAT_COLORS[view.seats[pid]]}" aria-hidden="true">${TOKENS[view.seats[pid]]}</span>`;
@@ -106,14 +122,103 @@ export function drawLandlord(container, seat, submit, nameOf) {
     }
     const lastLog = view.log.at(-1);
     center.querySelector('.ll-msg').innerHTML = view.card || !lastLog ? '' : logText(view, lastLog.text);
-    center.querySelector('.ll-round').textContent = `Round ${Math.min(view.round, view.rounds)} of ${view.rounds}`;
+    center.querySelector('.ll-round').textContent = view.rounds ? `Round ${Math.min(view.round, view.rounds)} of ${view.rounds}` : `Round ${view.round}`;
+  }
+
+  // ---------- Net worth ----------
+  function paintWorth(view) {
+    const g = worthGap(view);
+    let head = 'Net worth';
+    let trend = '';
+    if (g) {
+      const lead = pidName(view, g.leader);
+      const rival = pidName(view, g.rival).replace(/^You$/, 'you');
+      const isYou = view.seats[g.leader] === seat;
+      if (!g.gap) head = `${lead} and ${rival} are level`;
+      else if (view.over) head = `${lead} finished ${money(g.gap)} ahead of ${rival}`;
+      else head = `${lead} ${isYou ? 'lead' : 'leads'} ${rival} by ${money(g.gap)}`;
+      if (!view.over && g.before !== null && view.round > 1) {
+        const when = g.since ? `round ${g.since}` : 'the start';
+        const change = g.gap - g.before;
+        if (g.before < 0) trend = `${isYou ? 'You were' : `${lead} was`} ${money(-g.before)} behind after ${when}`;
+        else if (!change) trend = `Gap unchanged since ${when}`;
+        else trend = change < 0 ? `▼ Gap closing: down ${money(-change)} since ${when}` : `▲ Gap growing: up ${money(change)} since ${when}`;
+      }
+    }
+    worth.querySelector('summary b').textContent = head;
+    worth.querySelector('summary small').textContent = trend;
+    paintGraph(view);
+  }
+
+  function paintGraph(view) {
+    const width = graph.clientWidth;
+    if (!width) return; // folded away
+    const points = worthPoints(view);
+    const H = 132, L = 46, R = 30, T = 8, B = 20;
+    const all = points.flatMap(p => p.worth).filter(v => v !== null);
+    // Early on, a few dollars should not look like a landslide.
+    const mid = (Math.min(...all) + Math.max(...all)) / 2;
+    const half = Math.max(300, (Math.max(...all) - Math.min(...all)) / 2);
+    const step = niceStep(half * 2, 3);
+    const lo = Math.max(0, Math.floor((mid - half) / step) * step);
+    const hi = Math.ceil((mid + half) / step) * step;
+    const x0 = points[0].x;
+    const x1 = Math.max(points.at(-1).x, x0 + 4);
+    const X = v => L + (v - x0) / (x1 - x0) * (width - L - R);
+    const Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    let svg = '';
+    for (let v = lo; v <= hi; v += step) svg += `<line class="grid" x1="${L}" x2="${width - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 3.5}" text-anchor="end">${money(v)}</text>`;
+    const xStep = Math.max(1, niceStep(x1 - x0, 6));
+    for (let v = Math.ceil(x0 / xStep) * xStep; v <= x1; v += xStep) svg += `<text x="${X(v)}" y="${H - 5}" text-anchor="middle">${v ? `R${v}` : 'Start'}</text>`;
+    const ends = [];
+    view.players.forEach((_, pid) => {
+      const line = points.filter(p => p.worth[pid] !== null);
+      if (!line.length) return;
+      const s = view.seats[pid];
+      svg += `<polyline class="line seat-${s}" style="stroke:${SEAT_COLORS[s]}" points="${line.map(p => `${X(p.x).toFixed(1)},${Y(p.worth[pid]).toFixed(1)}`).join(' ')}"/>`;
+      const end = line.at(-1);
+      if (end === points.at(-1)) ends.push({ s, x: X(end.x), y: Y(end.worth[pid]) });
+      else svg += `<text class="gone" x="${X(end.x)}" y="${Y(end.worth[pid]) + 4}" text-anchor="middle">✕</text>`;
+    });
+    // Each line ends in its player's token. Tokens that would overlap move apart and keep a leader to their line.
+    const gap = Math.min(18, (H - T - B) / Math.max(1, ends.length - 1));
+    ends.sort((a, b) => a.y - b.y);
+    ends.forEach((e, i) => { e.at = Math.max(e.y, i ? ends[i - 1].at + gap : T); });
+    for (let i = ends.length - 1, floor = H - B; i >= 0; i--, floor -= gap) ends[i].at = Math.min(ends[i].at, floor);
+    for (const e of ends) {
+      svg += `<line class="leader" style="stroke:${SEAT_COLORS[e.s]}" x1="${e.x}" y1="${e.y}" x2="${e.x + 16}" y2="${e.at}"/>
+        <circle class="end" cx="${e.x + 18}" cy="${e.at}" r="8" style="fill:${SEAT_COLORS[e.s]}"/><text class="glyph" x="${e.x + 18}" y="${e.at + 3.5}" text-anchor="middle">${TOKENS[e.s]}</text>`;
+    }
+    graph.innerHTML = `<svg width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" aria-hidden="true">${svg}<line class="probe" y1="${T}" y2="${H - B}" hidden/></svg>`;
+    chart = { points, X };
+    if (probe >= points.length) probe = -1;
+    paintProbe(view);
+  }
+
+  // The key under the graph shows every player's net worth at the point being read.
+  function paintProbe(view) {
+    const { points, X } = chart;
+    const i = probe < 0 ? points.length - 1 : probe;
+    const point = points[i];
+    const when = i === points.length - 1 ? view.over ? 'Final' : 'Now' : point.x ? `After round ${point.x}` : 'Start';
+    const mark = graph.querySelector('.probe');
+    mark.toggleAttribute('hidden', probe < 0);
+    mark.setAttribute('x1', X(point.x));
+    mark.setAttribute('x2', X(point.x));
+    const value = v => v === null ? 'Out' : money(v);
+    worth.querySelector('.ll-key').innerHTML = `<b>${when}</b>${point.worth.map((v, pid) =>
+      `<span>${token(view, pid)}${esc(pidName(view, pid))} <strong>${value(v)}</strong></span>`).join('')}`;
+    graph.setAttribute('aria-valuemin', 0);
+    graph.setAttribute('aria-valuemax', points.length - 1);
+    graph.setAttribute('aria-valuenow', i);
+    graph.setAttribute('aria-valuetext', `${when}: ${point.worth.map((v, pid) => `${pidName(view, pid)} ${value(v)}`).join(', ')}`);
   }
 
   // ---------- Panel sections ----------
   function nowHTML(view) {
     const p = view.players[view.cur];
     const status = p.out ? 'Bankrupt' : p.jail ? `In Lockup · try ${p.jailTurns + 1} of 3` : p.pos === 10 ? 'Just visiting Lockup' : `On ${SP[p.pos].n}`;
-    return `<section class="ll-now">${token(view, view.cur, ' big')}<div><b>${esc(pidName(view, view.cur))}</b><small>${esc(status)}</small></div><span class="ll-cash">${money(p.cash)}</span></section>`;
+    return `<section class="ll-now">${token(view, view.cur, ' big')}<div><b>${esc(pidName(view, view.cur))}</b><small>${esc(status)}</small></div><span class="ll-cash">${money(p.cash)}<small>cash</small></span></section>`;
   }
 
   function btn(act, label, { primary = false, danger = false, disabled = false, data = '' } = {}) {
@@ -275,9 +380,9 @@ export function drawLandlord(container, seat, submit, nameOf) {
     return `<h3 class="ll-title">Players</h3><div class="ll-plist">${view.players.map((q, k) => {
       const mine = owned(view, k);
       const sw = mine.map(i => `<i class="${view.props[i].m ? 'm' : ''}" style="--gc:${swatch(i)}"></i>`).join('');
-      const sub = q.out ? 'Bankrupt' : `${q.jail ? 'In Lockup · ' : ''}${mine.length} owned${q.cards ? ` · ${q.cards} Bail Pass${q.cards > 1 ? 'es' : ''}` : ''}`;
+      const sub = q.out ? 'Bankrupt' : `${q.jail ? 'In Lockup · ' : ''}${money(q.worth)} net worth · ${mine.length} owned${q.cards ? ` · ${q.cards} Bail Pass${q.cards > 1 ? 'es' : ''}` : ''}`;
       return `<button type="button" class="ll-pl player-${view.seats[k]}${k === view.cur ? ' cur' : ''}${q.out ? ' out' : ''}" data-act="list" data-p="${k}" aria-pressed="${listPid === k}">
-        ${token(view, k)}<span><span class="nm">${esc(pidName(view, k))}</span><span class="sub">${esc(sub)}</span>${sw ? `<span class="sw" aria-hidden="true">${sw}</span>` : ''}</span><span class="money">${money(q.cash)}</span></button>`;
+        ${token(view, k)}<span><span class="nm">${esc(pidName(view, k))}</span><span class="sub">${esc(sub)}</span>${sw ? `<span class="sw" aria-hidden="true">${sw}</span>` : ''}</span><span class="money">${money(q.cash)}<small>cash</small></span></button>`;
     }).join('')}</div>`;
   }
 
@@ -298,6 +403,7 @@ export function drawLandlord(container, seat, submit, nameOf) {
     const { view, active } = last;
     const my = active && view.turn === seat;
     if (draft && (view.over || view.trade || view.auction || view.cur !== view.me || !['pre', 'post'].includes(view.phase))) draft = null;
+    paintWorth(view);
     paintBoard(view);
     const scroll = panel.scrollTop;
     // Keep focus on the control the player just used when the panel redraws.
@@ -311,6 +417,30 @@ export function drawLandlord(container, seat, submit, nameOf) {
     if (focused) panel.querySelector(`[data-act="${focused}"]:not([disabled])`)?.focus({ preventScroll: true });
   }
 
+  const readAt = i => {
+    if (!chart || !last?.view) return;
+    probe = i < 0 ? -1 : Math.min(i, chart.points.length - 1);
+    paintProbe(last.view);
+  };
+  const readPointer = event => {
+    if (!chart) return;
+    const x = event.clientX - graph.getBoundingClientRect().left;
+    const away = chart.points.map(p => Math.abs(chart.X(p.x) - x));
+    readAt(away.indexOf(Math.min(...away)));
+  };
+  graph.addEventListener('pointermove', readPointer);
+  graph.addEventListener('pointerdown', readPointer);
+  graph.addEventListener('pointerleave', () => readAt(-1));
+  graph.addEventListener('blur', () => readAt(-1));
+  graph.addEventListener('keydown', event => {
+    if (!chart) return;
+    const end = chart.points.length - 1;
+    const at = probe < 0 ? end : probe;
+    const to = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1, Home: 0, End: end }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    readAt(Math.max(0, to));
+  });
   board.addEventListener('click', event => {
     const cell = event.target.closest('[data-space]');
     if (!cell) return;

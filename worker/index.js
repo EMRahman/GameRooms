@@ -6,6 +6,8 @@ const alphabet = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 const roomRoute = new RegExp(`^/api/rooms/([${alphabet}]{5})(/ws)?$`);
 const hour = 3600000;
 const day = 24 * hour;
+// Unlimited Landlord rooms a day. They are the likeliest to use a room's whole message allowance.
+const UNLIMITED_PER_DAY = 2;
 const encoder = new TextEncoder();
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -71,7 +73,7 @@ export class Budget extends DurableObject {
     };
   }
 
-  async claim(ip, owner) {
+  async claim(ip, owner, unlimited = false) {
     let salt = this.sql.exec('SELECT salt FROM settings').toArray()[0]?.salt;
     if (!salt) {
       salt = crypto.randomUUID();
@@ -87,8 +89,11 @@ export class Budget extends DurableObject {
       this.sql.exec('DELETE FROM counters WHERE expires <= ?', now);
       const count = id => this.sql.exec('SELECT count FROM counters WHERE id = ?', id).toArray()[0]?.count ?? 0;
       if (!owner && count(daily) >= Math.min(10, limit(this.env.DAILY_ROOM_LIMIT, 10))) return { resetsAt: dailyReset };
+      if (!owner && unlimited && count('unlimited') >= UNLIMITED_PER_DAY) return { resetsAt: dailyReset, unlimited: true };
       if (!owner && count(hourly) >= limit(this.env.HOURLY_ROOMS_PER_NETWORK, 3)) return { resetsAt: hourlyReset };
-      for (const [id, expires] of [[daily, dailyReset], [hourly, hourlyReset]]) {
+      const used = [[daily, dailyReset], [hourly, hourlyReset]];
+      if (unlimited) used.push(['unlimited', dailyReset]);
+      for (const [id, expires] of used) {
         this.sql.exec('INSERT INTO counters VALUES (?, 1, ?) ON CONFLICT(id) DO UPDATE SET count = count + 1', id, expires);
       }
       return { ok: true };
@@ -140,7 +145,9 @@ async function handleRequest(request, env, github) {
         return json({ error: 'Invalid game, player or board size' }, 400);
       }
       const owner = await ownerRequest(request, env.OWNER_KEY);
-      const budget = await env.BUDGET.getByName('rooms').claim(network(request.headers.get('CF-Connecting-IP')), owner);
+      const unlimited = body.game === 'landlord' && options.rounds === 0;
+      const budget = await env.BUDGET.getByName('rooms').claim(network(request.headers.get('CF-Connecting-IP')), owner, unlimited);
+      if (budget.unlimited) return json({ error: 'Unlimited game limit reached', reason: 'unlimited', resetsAt: budget.resetsAt }, 429);
       if (!budget.ok) return json({ error: 'Room creation limit reached', resetsAt: budget.resetsAt }, 429);
       for (let attempt = 0; attempt < 8; attempt++) {
         const code = roomCode();

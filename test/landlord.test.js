@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  SP, PROPS, makeLandlord, applyLandlord, landlordView, actor, buildReason, owned, endLandlord, netWorth,
+  SP, PROPS, makeLandlord, applyLandlord, landlordView, actor, buildReason, owned, endLandlord, netWorth, worthPoints, worthGap,
 } from '../public/landlord-rules.js';
 import { roomOptions, messageLimit } from '../worker/protocol.js';
 
@@ -138,9 +138,84 @@ test('the view hides deck order and reports the acting seat', () => {
   assert.equal(SP.length, 40);
 });
 
+test('the view scores net worth, not just cash', () => {
+  const state = makeLandlord([0, 1]);
+  state.props[1].o = 0;
+  state.players[0].cash = 1000;
+  const view = landlordView(state, 0);
+  assert.equal(view.scores[0], `$${(1000 + SP[1].p).toLocaleString('en-US')}`);
+  assert.equal(view.scoreNotes[0], 'net worth · $1,000\u00a0cash');
+});
+
+test('net worth is recorded once a round, up to the final score', () => {
+  for (let game = 0; game < 30; game++) {
+    const state = makeLandlord([0, 1, 2, 3].slice(0, 2 + game % 3), { rounds: 15 });
+    let turn = 0;
+    while (!state.over) {
+      assert.ok(autoplay(state, turn++));
+      const view = landlordView(state, 0);
+      assert.deepEqual(view.history.map(h => h.round), view.history.map((_, i) => i));
+      assert.equal(view.history.length, state.round);
+      const points = worthPoints(view);
+      assert.ok(points.every((p, i) => !i || p.x > points[i - 1].x), 'points run left to right');
+      assert.deepEqual(points.at(-1).worth, view.players.map(p => p.out ? null : p.worth));
+    }
+  }
+});
+
+test('the gap compares the leader with you, or with second place', () => {
+  const state = makeLandlord([0, 1, 2]);
+  state.history = [0, 1, 2, 3, 4].map(round => ({ round, worth: [1600, 1600 + round * 100, 1500] }));
+  state.players.forEach((p, pid) => { p.cash = [1700, 1900, 1400][pid]; });
+  assert.deepEqual(worthGap(landlordView(state, 1)), { leader: 1, rival: 0, gap: 200, since: 1, before: 100 });
+  assert.deepEqual(worthGap(landlordView(state, 2)), { leader: 1, rival: 2, gap: 500, since: 1, before: 200 });
+  state.players[0].out = state.players[2].out = true;
+  assert.equal(worthGap(landlordView(state, 1)), null);
+});
+
+test('a game that began before the graph existed starts its history at the next round', () => {
+  const state = makeLandlord([0, 1]);
+  delete state.history;
+  state.round = 7;
+  assert.equal(worthPoints(landlordView(state, 0)).length, 1);
+  assert.equal(worthGap(landlordView(state, 0)).before, null);
+  while (state.round === 7) assert.ok(autoplay(state, 1));
+  assert.deepEqual(state.history.map(h => h.round), [7]);
+});
+
+test('an unlimited game runs past every timed length until one player is left', () => {
+  const state = makeLandlord([0, 1], { rounds: 0 });
+  assert.equal(state.rounds, 0);
+  state.round = 500;
+  state.cur = 1;
+  state.phase = 'post';
+  assert.ok(applyLandlord(state, 1, { action: 'end' }));
+  assert.equal(state.over, null);
+  assert.equal(state.round, 501);
+  state.debt = { pid: 0, amt: 9999, payees: [{ to: 1, amt: 9999 }], after: null };
+  state.phase = 'debt';
+  assert.ok(applyLandlord(state, 0, { action: 'bankrupt' }));
+  assert.equal(state.over.winner, 1);
+});
+
+test('a very long game keeps a short history with its start and latest rounds', () => {
+  const state = makeLandlord([0, 1], { rounds: 0 });
+  for (let round = 1; round <= 1500; round++) {
+    state.cur = 1;
+    state.phase = 'post';
+    assert.ok(applyLandlord(state, 1, { action: 'end' }));
+    const rounds = state.history.map(h => h.round);
+    assert.ok(rounds.length <= 120);
+    assert.equal(rounds[0], 0);
+    assert.deepEqual(rounds.slice(-4), [round - 3, round - 2, round - 1, round].filter(r => r >= 0));
+    assert.ok(rounds.every((r, i) => !i || r > rounds[i - 1]));
+  }
+});
+
 test('room options accept only the offered game lengths', () => {
   assert.deepEqual(roomOptions('landlord', {}), { rounds: 25 });
   assert.deepEqual(roomOptions('landlord', { rounds: 40 }), { rounds: 40 });
-  assert.equal(roomOptions('landlord', { rounds: 0 }), null);
+  assert.deepEqual(roomOptions('landlord', { rounds: 0 }), { rounds: 0 });
+  assert.equal(roomOptions('landlord', { rounds: -1 }), null);
   assert.equal(roomOptions('landlord', { rounds: 7 }), null);
 });

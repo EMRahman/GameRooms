@@ -63,8 +63,10 @@ export const BAIL = 60;
 export const START_CASH = 1600;
 export const STATION_RENT = [0, 30, 60, 110, 180];
 export const UTIL_MULT = [0, 5, 12];
-// Every game is timed: an untimed game can outlast a room's message limit.
-export const ROUND_CHOICES = [15, 25, 40];
+// 0 is unlimited: play until one player is left. Such a game can still reach the room's message limit,
+// and then the richest player wins (see endLandlord).
+export const ROUND_CHOICES = [15, 25, 40, 0];
+const HISTORY_LIMIT = 120;
 export const isProp = i => ['st', 'rr', 'ut'].includes(SP[i]?.t);
 export const PROPS = SP.map((_, i) => i).filter(isProp);
 export const RR = PROPS.filter(i => SP[i].t === 'rr');
@@ -140,6 +142,35 @@ export function netWorth(S, pid) {
   }, 0);
 }
 
+// The graph's points: each completed round, then the round in progress up to the player whose turn it is.
+export function worthPoints(view) {
+  const points = view.history.map(({ round, worth }) => ({ x: round, worth }));
+  const x = view.round - 1 + (view.cur + 1) / view.players.length;
+  // When time runs out, the last completed round is already the final score.
+  if (view.over?.reason !== 'time') {
+    if (points.at(-1)?.x === x) points.pop();
+    points.push({ x, worth: view.players.map(p => p.out ? null : p.worth) });
+  }
+  return points;
+}
+
+// Who leads whom and by how much, and the same gap about three rounds ago (negative if the leader was behind).
+// The rival is `view.me` if they are playing and not in front, otherwise whoever is second.
+export function worthGap(view) {
+  const ranks = alive(view).sort((a, b) => view.players[b].worth - view.players[a].worth);
+  if (ranks.length < 2) return null;
+  const leader = ranks[0];
+  const rival = ranks.indexOf(view.me) > 0 ? view.me : ranks[1];
+  const past = view.history.at(-4) ?? view.history[0];
+  return {
+    leader,
+    rival,
+    gap: view.players[leader].worth - view.players[rival].worth,
+    since: past?.round ?? null,
+    before: past ? past.worth[leader] - past.worth[rival] : null,
+  };
+}
+
 export function maxRaise(S, pid) {
   return S.players[pid].cash + owned(S, pid).reduce((sum, i) => {
     const pr = S.props[i];
@@ -211,6 +242,15 @@ function log(S, text, pid = -1) {
   if (S.log.length > 40) S.log.shift();
 }
 
+// Everyone's net worth once `round` rounds are complete, for the graph. Bankrupt players have none.
+function recordWorth(S, round) {
+  // Games that began before the graph existed have no history, and start one here.
+  (S.history ??= []).push({ round, worth: S.players.map((p, pid) => p.out ? null : netWorth(S, pid)) });
+  // An unlimited game can last a thousand rounds. Thin out the older points, keeping the start and the
+  // latest four, so that the stored state and every message stay small.
+  if (S.history.length > HISTORY_LIMIT) S.history = S.history.filter((_, i, all) => i % 2 === 0 || i >= all.length - 4);
+}
+
 export function makeLandlord(seats, options = {}) {
   const rounds = ROUND_CHOICES.includes(options.rounds) ? options.rounds : 25;
   const S = {
@@ -220,9 +260,10 @@ export function makeLandlord(seats, options = {}) {
     props: {}, houses: 36, hotels: 14,
     decks: { fortune: shuffle(range(FORTUNE.length)), fund: shuffle(range(FUND.length)) },
     rounds, round: 1, log: [], card: null, focus: 0, offer: -1, offers: 0,
-    debt: null, auction: null, trade: null, over: null,
+    debt: null, auction: null, trade: null, over: null, history: [],
   };
   for (const i of PROPS) S.props[i] = { o: -1, h: 0, m: false };
+  recordWorth(S, 0);
   log(S, '@0 goes first.', 0);
   return S;
 }
@@ -541,7 +582,7 @@ function endTurn(S) {
   let next = S.cur;
   do {
     next = (next + 1) % n;
-    if (next === 0) S.round++;
+    if (next === 0) recordWorth(S, S.round++);
   } while (S.players[next].out);
   if (S.rounds && S.round > S.rounds) {
     const ranks = alive(S).sort((a, b) => netWorth(S, b) - netWorth(S, a));
@@ -773,7 +814,11 @@ function act(S, pid, move) {
 export function landlordView(S, seat) {
   const { decks, debt, ...rest } = S;
   const scores = [];
-  S.players.forEach((p, pid) => { scores[S.seats[pid]] = p.out ? 'Out' : money(p.cash); });
+  const scoreNotes = [];
+  S.players.forEach((p, pid) => {
+    scores[S.seats[pid]] = p.out ? 'Out' : money(netWorth(S, pid));
+    scoreNotes[S.seats[pid]] = p.out ? 'Bankrupt' : `net worth · ${money(p.cash)}\u00a0cash`;
+  });
   const who = actor(S);
   return {
     ...rest,
@@ -782,6 +827,8 @@ export function landlordView(S, seat) {
     me: S.seats.indexOf(seat),
     turn: who >= 0 ? S.seats[who] : null,
     scores,
+    scoreNotes,
+    history: S.history ?? [],
     winner: S.over ? S.seats[S.over.winner] : undefined,
   };
 }

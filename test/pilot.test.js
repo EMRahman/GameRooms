@@ -76,22 +76,28 @@ test('public room creation stops at ten even with a higher setting', async () =>
       return roomObjects.get(code);
     } },
   };
-  const create = async (index, key = '', game = 'dots_and_boxes') => worker.fetch(new Request('https://games.example/api/rooms', {
+  const create = async (index, key = '', game = 'dots_and_boxes', options = undefined) => worker.fetch(new Request('https://games.example/api/rooms', {
     method: 'POST',
     headers: { 'CF-Connecting-IP': `192.0.2.${index}`, 'X-Owner-Key': key },
-    body: JSON.stringify({ game, clientId: crypto.randomUUID() }),
+    body: JSON.stringify({ game, options, clientId: crypto.randomUUID() }),
   }), env);
   // Node lacks the Worker-specific method. Preserve equal-length constant-time comparison.
   const { timingSafeEqual } = await import('node:crypto');
   crypto.subtle.timingSafeEqual = (a, b) => timingSafeEqual(Buffer.from(a), Buffer.from(b));
   try {
     assert.equal((await create(1, env.OWNER_KEY)).status, 201);
+    // Only two public rooms a day may be unlimited Landlord. A refusal uses no room slot.
+    const unlimited = await Promise.all([30, 31, 32].map(i => create(i, '', 'landlord', { rounds: 0 })));
+    assert.deepEqual(unlimited.map(res => res.status), [201, 201, 429]);
+    assert.equal((await unlimited[2].json()).reason, 'unlimited');
+    assert.equal((await create(33, '', 'landlord', { rounds: 40 })).status, 201);
     const results = await Promise.all(Array.from({ length: 10 }, (_, i) => create(i + 2, '', ['dots_and_boxes', 'fourfold', 'go', 'memory_match'][i % 4])));
-    assert.equal(results.filter(res => res.status === 201).length, 9);
+    assert.equal(results.filter(res => res.status === 201).length, 6);
     const refused = results.find(res => res.status === 429);
     assert.ok((await refused.json()).resetsAt > Date.now());
     assert.equal((await create(20, 'wrong-key')).status, 429);
     assert.equal((await create(20, env.OWNER_KEY)).status, 201);
+    assert.equal((await create(21, env.OWNER_KEY, 'landlord', { rounds: 0 })).status, 201);
   } finally {
     delete crypto.subtle.timingSafeEqual;
   }
