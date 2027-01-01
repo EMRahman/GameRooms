@@ -319,8 +319,12 @@ is stored for replay.
   set it to zero to pause public creation. The hourly per-network limit
   (`HOURLY_ROOMS_PER_NETWORK`) defaults to 3. Joining, playing and rematching
   in existing rooms do not consume room slots.
+- **Unlimited Landlord.** Two of the day's rooms can be Landlord with no round limit
+  (`UNLIMITED_PER_DAY`), because those are the likeliest to use a room's whole message
+  allowance. The refusal is a `429` with `reason: "unlimited"`, and other rooms can still
+  be created. Rematches in the same room do not count again.
 - **Owner exception.** Only a creation request with a valid `X-Owner-Key` header
-  can bypass the daily and per-network limits. The Worker verifies it against the
+  can bypass the daily, unlimited-game and per-network limits. The Worker verifies it against the
   deployment's optional `OWNER_KEY` secret. Every room created by the owner still
   counts toward the daily total. Without a configured key, all requests follow
   the public limits. Owners can set the key in the Cloudflare dashboard after deployment.
@@ -328,8 +332,9 @@ is stored for replay.
   combined (4 KB each) across all rounds. Server-run games (`northstar`, `iron_routes`,
   `landlord`, `conquest`, `nightfall`, `smuggled_truths`) get 4,000, because each of their moves overwrites the one
   stored game state instead of adding a row, so the room's storage does not grow and
-  expiry deletes almost nothing. Each of those moves is still one row write, so the
-  worst case is 10 full rooms × 4,000 = 40,000 of the 100,000 daily writes. The
+  expiry deletes almost nothing. Each of those moves is still two row writes (the state,
+  and the `setAlarm` that postpones expiry), so the worst case is 10 full rooms × 4,000 × 2
+  = 80,000 of the 100,000 daily writes. That leaves no room to raise the limit. The
   ten-room estimates above cover ordinary play. Additional rooms created with the
   owner key use the same account allowance.
 - **Games finish at the limit.** When a move or chat message uses the last of a room's
@@ -407,8 +412,9 @@ Authoritative moves skip the `seq === expectedSeq` check because the server
 validates them against its own state. Simultaneous moves, such as every
 Iron Routes player choosing starting tickets at once, all succeed in arrival order.
 Rematch requires `finished(state)`. Northstar, Iron Routes, Landlord, Conquest, Nightfall and Smuggled Truths use this path.
-Landlord runs on the server so dice and card draws cannot be forged; every game is
-timed (15, 25 or 40 rounds) because an untimed game can exceed the room's message limit.
+Landlord runs on the server so dice and card draws cannot be forged. A game lasts 15, 25
+or 40 rounds, or is unlimited and runs until one player is left. An unlimited game that
+uses up the room's message limit goes to the richest player.
 Conquest runs on the server so dice, card draws and hands stay honest. Territories are
 dealt at random and every seat places its starting armies at once; placements stay
 hidden until all seats have deployed. Each reinforcement is sent as one batch and a
