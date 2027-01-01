@@ -145,9 +145,11 @@ export function netWorth(S, pid) {
 // The graph's points: each completed round, then the round in progress up to the player whose turn it is.
 export function worthPoints(view) {
   const points = view.history.map(({ round, worth }) => ({ x: round, worth }));
-  const x = view.round - 1 + (view.cur + 1) / view.players.length;
-  // When time runs out, the last completed round is already the final score.
-  if (view.over?.reason !== 'time') {
+  // When time runs out, the last completed round is the final score, and is already there
+  // unless the game finished before the graph existed.
+  const timeUp = view.over?.reason === 'time';
+  const x = view.round - 1 + (timeUp ? 0 : (view.cur + 1) / view.players.length);
+  if (!timeUp || !points.length) {
     if (points.at(-1)?.x === x) points.pop();
     points.push({ x, worth: view.players.map(p => p.out ? null : p.worth) });
   }

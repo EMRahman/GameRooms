@@ -183,6 +183,14 @@ test('a game that began before the graph existed starts its history at the next 
   assert.deepEqual(state.history.map(h => h.round), [7]);
 });
 
+test('a timed game that finished before the graph existed still has its final score to draw', () => {
+  const state = makeLandlord([0, 1], { rounds: 15 });
+  while (!state.over) assert.ok(applyLandlord(state, state.seats[state.cur], { action: 'end' }) || (state.phase = 'post'));
+  assert.equal(state.over.reason, 'time');
+  delete state.history;
+  assert.deepEqual(worthPoints(landlordView(state, 0)), [{ x: 15, worth: [1600, 1600] }]);
+});
+
 test('an unlimited game runs past every timed length until one player is left', () => {
   const state = makeLandlord([0, 1], { rounds: 0 });
   assert.equal(state.rounds, 0);
